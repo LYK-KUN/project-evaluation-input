@@ -89,17 +89,19 @@
     #guide { scroll-margin-top: 110px; }
     .report { max-width: 1080px; }
     .report-heading { display: flex; justify-content: space-between; align-items: end; gap: 14px 24px; flex-wrap: wrap; }
-    .report h1 { font-family: inherit; font-size: 30px; line-height: 1.35; margin: 8px 0 12px; }
+    .report h1 { font-family: inherit; font-size: 30px; line-height: 1.35; margin: 8px 0 12px; overflow-wrap: anywhere; }
     .report .eyebrow { letter-spacing: 0; }
-    .report-meta { color: var(--muted); font-size: 13px; margin: 0; line-height: 1.7; }
+    .report-meta { color: var(--muted); font-size: 13px; margin: 0; line-height: 1.7; overflow-wrap: anywhere; }
+    .report-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
     .report-summary { background: var(--soft); border-block: 1px solid #cfe1dc; margin: 24px 0 0; padding: 18px 20px; }
     .report-summary p { margin: 0; line-height: 1.7; }
     .report-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; margin: 16px 0 0; }
     .report-metrics dt { color: var(--muted); font-size: 13px; }
-    .report-metrics dd { margin: 4px 0 0; color: var(--accent); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .report-metrics dd { margin: 4px 0 0; color: var(--accent); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .report-checks { margin: 12px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.75; }
     .report-section { border-bottom: 1px solid var(--line); padding: 22px 0; }
     .report-section h2 { margin: 0 0 10px; font-size: 18px; }
-    .report-section p, .report-section li { line-height: 1.75; font-size: 14px; }
+    .report-section p, .report-section li { line-height: 1.75; font-size: 14px; overflow-wrap: anywhere; }
     .report-section p { margin: 8px 0; }
     .report-section ul { margin: 8px 0; padding-left: 24px; }
     .report-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; }
@@ -132,7 +134,7 @@
     }
     @media print {
       body { background: #fff; }
-      .topbar, #printReport { display: none; }
+      .topbar, .report-actions { display: none; }
       main { padding: 0; max-width: none; }
       .report .table-wrap { overflow: visible; }
       .report .cash-table { min-width: 0; }
@@ -146,7 +148,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand"><span class="brand-mark">▥</span><span>项目评估系统</span></div>
-      <nav aria-label="主导航"><a id="inputNav" href="#parameters" aria-current="page">参数录入</a><a id="reportNav" href="#sample-report">示例报告</a></nav>
+      <nav aria-label="主导航"><a id="inputNav" href="#parameters" aria-current="page">参数录入</a><a id="reportNav" href="#report">评估报告</a><a id="sampleNav" href="#sample-report">示例报告</a></nav>
       <a class="help-link" href="#guide">使用说明 ↗</a>
     </div>
   </header>
@@ -159,7 +161,8 @@
       <div class="actions">
         <button class="btn" id="resetBtn">载入示例参数</button>
         <button class="btn" id="exportBtn">导出参数 JSON</button>
-        <button class="btn primary" id="saveBtn">保存当前参数</button>
+        <button class="btn" id="saveBtn">保存当前参数</button>
+        <button class="btn primary" id="generateReport">生成评估报告</button>
       </div>
     </section>
     <div class="statusbar"><span class="status-dot"></span><strong id="statusText" role="status"></strong><span id="statusTime"></span><span style="margin-left:auto">录入完成度 <strong id="completion">0%</strong></span></div>
@@ -346,20 +349,24 @@
         </section>
         <div class="actions" style="justify-content:flex-end">
           <button class="btn" id="resetBtn2">载入示例参数</button>
-          <button class="btn primary" id="saveBtn2">保存当前参数</button>
+          <button class="btn" id="saveBtn2">保存当前参数</button>
+          <button class="btn primary" id="generateReport2">生成评估报告</button>
         </div>
       </div>
     </div>
-    <footer id="guide">参数草稿保存在当前浏览器中，可导出 JSON。示例报告使用系统内置的项目参数。</footer>
+    <footer id="guide">参数草稿保存在当前浏览器中，可导出 JSON。评估报告根据当前参数生成，示例报告采用内置案例。</footer>
   </main>
   <main id="sample-report" class="report" aria-labelledby="reportTitle" hidden>
     <div class="report-heading">
       <div>
-        <div class="eyebrow">教学案例 · 财务评估报告</div>
-        <h1 id="reportTitle"></h1>
+        <div class="eyebrow" id="reportKind"></div>
+        <h1 id="reportTitle" tabindex="-1"></h1>
         <p class="report-meta" id="reportMeta"></p>
       </div>
-      <button type="button" class="btn" id="printReport">打印报告</button>
+      <div class="report-actions">
+        <a href="#parameters">返回参数录入</a>
+        <button type="button" class="btn" id="printReport">打印 / 保存 PDF</button>
+      </div>
     </div>
     <div id="reportContent"></div>
   </main>
@@ -379,6 +386,7 @@
     const fraction = value => Number(value) / 100;
     const percent = value => value === null ? "无法确定" : `${value.toFixed(2)}%`;
     const yearsText = value => value === null ? "测算期内未回收" : `${value.toFixed(2)} 年`;
+    const escapeText = value => String(value).replace(/[&<>]/g, char => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"})[char]);
 
     const example = {
       projectName: "年产 8,000 吨瓦楞纸箱加工项目",
@@ -545,14 +553,15 @@
       const {operations, assetRecovery} = operationsModel;
       const funding = fundingEstimate(sample, investment, operations);
       const opening = sample.cashFlowTiming === "opening";
-      const timeline = Array.from({length: sample.buildYears + sample.opYears + 1},
+      const buildYears = Number(sample.buildYears);
+      const timeline = Array.from({length: buildYears + Number(sample.opYears) + 1},
         () => ({construction: 0, working: 0, operating: 0, tax: 0, recovery: 0}));
       sample.investmentShares.forEach((share, index) => {
         timeline[index + (opening ? 0 : 1)].construction = investment.total * fraction(share);
       });
       let previousWorking = 0;
       operations.forEach((year, index) => {
-        const boundary = sample.buildYears + index;
+        const boundary = buildYears + index;
         timeline[boundary + (opening ? 0 : 1)].working = year.workingCapital - previousWorking;
         timeline[boundary + 1].operating = year.operatingCash;
         timeline[boundary + 1].tax = year.incomeTax;
@@ -572,75 +581,106 @@
     example.capital = roundMoney(report.funding.total - example.loan - report.funding.workingLoan);
     example.loanRatio = Math.round(example.loan / report.funding.total * 1000) / 10;
 
-    function renderReport() {
-      const passes = result => result.npv >= 0 && result.irr !== null && result.irr >= example.minIrr
-        && (example.staticPaybackLimit === "" || (result.payback !== null && result.payback <= example.staticPaybackLimit))
-        && (example.discountedPaybackLimit === "" || (result.discountedPayback !== null
-          && result.discountedPayback <= example.discountedPaybackLimit));
+    function benchmarkReport(result, data) {
+      const checks = [
+        {label: `税后净现值至少 0 万元，实测 ${money(result.npv)} 万元`, passed: result.npv >= 0},
+        {label: `税后内部收益率至少 ${data.minIrr}%，实测 ${percent(result.irr)}`,
+          passed: result.irr === null ? null : result.irr >= Number(data.minIrr)}
+      ];
+      for (const [name, limit, value] of [
+        ["静态回收期", data.staticPaybackLimit, result.payback],
+        ["动态回收期", data.discountedPaybackLimit, result.discountedPayback]
+      ]) {
+        if (limit !== "") checks.push({label: `${name}最多 ${limit} 年，实测 ${yearsText(value)}`,
+          passed: value !== null && value <= Number(limit)});
+      }
+      const status = checks.some(check => check.passed === false) ? "未达基准"
+        : checks.some(check => check.passed === null) ? "无法完整判断" : "达到基准";
+      return {checks, status};
+    }
+
+    function renderReport(data, result, isSample) {
       const table = (title, data) => `<table class="report-costs">
         <thead><tr><th scope="col">${title}</th><th scope="col" class="amount">万元</th></tr></thead>
         <tbody>${data.map(([name, value]) => `<tr><th scope="row">${name}</th><td class="amount">${money(value)}</td></tr>`).join("")}</tbody>
       </table>`;
       const scenarios = [
-        ["基准情景", report],
-        ["售价下降 5%", evaluate({...example, price: example.price * 0.95})],
-        ["原材料单价上涨 5%", evaluate({...example, material: example.material * 1.05})]
+        ["基准情景", result],
+        ["售价下降 5%", evaluate({...data, price: data.price * 0.95})],
+        ["原材料单价上涨 5%", evaluate({...data, material: data.material * 1.05})]
       ];
-      const steady = report.operations[2];
-      const {investment, funding} = report;
-      byId("reportTitle").textContent = example.projectName;
-      byId("reportMeta").textContent = `${example.reportNo} · ${example.org} · ${example.reportDate} · 虚构教学案例`;
+      const {investment, funding, operations} = result;
+      const peakYear = operations.reduce((best, year, index) => Number(year.load) > Number(operations[best].load) ? index : best, 0);
+      const steady = operations[peakYear];
+      const sources = roundMoney(sum([data.capital, data.loan, funding.workingLoan]));
+      const fundingGap = roundMoney(funding.total - sources);
+      const {checks, status} = benchmarkReport(result, data);
+      const industry = [data.industry, data.industryNote].filter(Boolean).join(" / ");
+      const percentageRange = [Math.min(...data.loads), Math.max(...data.loads)];
+      const loadText = percentageRange[0] === percentageRange[1]
+        ? `${percentageRange[0]}%` : `${percentageRange[0]}% 至 ${percentageRange[1]}%`;
+      const unit = escapeText(data.unit);
+      const representativeYear = `运营第 ${peakYear + 1} 年`;
+      const checkLabel = passed => passed === null ? "无法判断" : passed ? "达标" : "未达标";
+      byId("reportKind").textContent = isSample ? "教学案例 · 财务评估报告" : "项目财务评估报告";
+      byId("reportTitle").textContent = data.projectName.trim();
+      byId("reportMeta").textContent = [data.reportNo, data.org, data.reportDate,
+        isSample ? "虚构教学案例" : "依据当前录入参数"].filter(Boolean).join(" · ");
       byId("reportContent").innerHTML = `
         <section class="report-summary" aria-label="评估摘要">
-          <p><strong>${passes(report) ? "基准情景达到设定的财务门槛。" : "基准情景未达到设定的财务门槛。"}</strong></p>
+          <p><strong id="reportConclusion">基准情景${status === "达到基准" ? "达到设定的财务门槛" :
+            status === "未达基准" ? "未达到设定的财务门槛" : "无法完整判断是否达到财务门槛"}。</strong></p>
           <dl class="report-metrics">
-            <div><dt>税后净现值（折现率 ${example.discountRate}%）</dt><dd>${money(report.npv)} 万元</dd></div>
-            <div><dt>税后内部收益率</dt><dd>${percent(report.irr)}</dd></div>
-            <div><dt>静态回收期（含建设期）</dt><dd>${yearsText(report.payback)}</dd></div>
-            <div><dt>税前净现值（折现率 ${example.preTaxDiscountRate}%）</dt><dd>${money(report.preTaxNpv)} 万元</dd></div>
-            <div><dt>税前内部收益率</dt><dd>${percent(report.preTaxIrr)}</dd></div>
-            <div><dt>动态回收期（含建设期）</dt><dd>${yearsText(report.discountedPayback)}</dd></div>
+            <div><dt>税后净现值（折现率 ${data.discountRate}%）</dt><dd id="reportNpv">${money(result.npv)} 万元</dd></div>
+            <div><dt>税后内部收益率</dt><dd>${percent(result.irr)}</dd></div>
+            <div><dt>静态回收期（含建设期）</dt><dd>${yearsText(result.payback)}</dd></div>
+            <div><dt>税前净现值（折现率 ${data.preTaxDiscountRate}%）</dt><dd>${money(result.preTaxNpv)} 万元</dd></div>
+            <div><dt>税前内部收益率</dt><dd>${percent(result.preTaxIrr)}</dd></div>
+            <div><dt>动态回收期（含建设期）</dt><dd>${yearsText(result.discountedPayback)}</dd></div>
           </dl>
+          <ul class="report-checks">${checks.map(check => `<li>${checkLabel(check.passed)}：${check.label}</li>`).join("")}</ul>
         </section>
         <section class="report-section">
           <h2>项目概况</h2>
-          <p>拟在${example.projectPlace}建设瓦楞纸箱加工产线，面向当地制造与电商企业。建设期 ${example.buildYears} 年，运营期 ${example.opYears} 年，年设计产量 8,000 吨。前两年负荷为 65% 和 85%，第三年起按 95% 测算。含税单价 ${money(example.price)} 元/吨，折合不含税 ${money(report.taxExclusivePrice)} 元/吨。</p>
+          <p>建设地点为${escapeText(data.projectPlace.trim())}，所属行业为${escapeText(industry)}。建设期 ${data.buildYears} 年，运营期 ${data.opYears} 年，年设计产量 ${Number(data.designQty).toLocaleString("zh-CN")} ${unit}。各年运营负荷为 ${loadText}，含税单价 ${money(data.price)} 元/${unit}，不含税单价 ${money(result.taxExclusivePrice)} 元/${unit}。</p>
+          ${data.policyNote.trim() ? `<p>假设及备注：${escapeText(data.policyNote.trim())}</p>` : ""}
         </section>
         <section class="report-section">
           <h2>建设投资与资金筹措</h2>
           <div class="report-split">
             ${table("建设投资明细", [["建筑工程费", investment.construction], ["设备购置费", investment.equipment],
-              ["安装工程费", investment.installation], ["设备运杂费", investment.freight], ["土地征用费", example.land],
-              ["其他建设费用", example.otherInvestment], ["开办费", example.startupFee], ["专利及技术使用费", example.patentFee],
+              ["安装工程费", investment.installation], ["设备运杂费", investment.freight], ["土地征用费", data.land],
+              ["其他建设费用", data.otherInvestment], ["开办费", data.startupFee], ["专利及技术使用费", data.patentFee],
               ["基本预备费", investment.reserve], ["涨价预备费", investment.priceReserve], ["建设投资合计", investment.total]])}
             ${table("资金需求与来源", [["建设投资", investment.total], ["建设期利息", funding.constructionInterest],
-              ["峰值流动资金", funding.peakWorkingCapital], ["资金需求合计", funding.total], ["项目资本金", example.capital],
-              ["长期借款", example.loan], ["流动资金借款", funding.workingLoan],
-              ["资金来源合计", sum([example.capital, example.loan, funding.workingLoan])]])}
+              ["峰值流动资金", funding.peakWorkingCapital], ["资金需求合计", funding.total], ["项目资本金", data.capital],
+              ["长期借款", data.loan], ["流动资金借款", funding.workingLoan], ["资金来源合计", sources]])}
           </div>
-          <p>两年投资占比为 55% 和 45%，分别提款 650 和 550 万元。以前年度贷款余额（含资本化利息）按全年计息，当年提款按半年计息。贷款年利率 ${example.loanRate}%，运营期拟按${example.repayMethod}分 ${example.repayYears} 年偿还。</p>
+          <p><strong>${fundingGap > 0 ? `预计资金缺口 ${money(fundingGap)} 万元。` :
+            fundingGap < 0 ? `计划资金高于预计需求 ${money(-fundingGap)} 万元。` : "计划资金与预计需求相符。"}</strong></p>
+          <p>各建设年投资占比依次为 ${data.investmentShares.map(value => `${value}%`).join("、")}。长期借款年利率 ${data.loanRate}%，以前年度借款余额按全年计息，当年提款按${data.constructionInterestMode === "full" ? "全年" : "半年"}计息。</p>
         </section>
         <section class="report-section">
           <h2>经营成本、税费与流动资金</h2>
           <div class="report-split">
-            ${table("稳定达产年经营成本", [["原材料", steady.material], ["动力", steady.fuel], ["工资福利", report.wages],
+            ${table(`${representativeYear}经营成本`, [["原材料", steady.material], ["动力", steady.fuel], ["工资福利", result.wages],
               ["修理费", steady.repair], ["其他费用", steady.other], ["经营成本合计", steady.cost]])}
-            ${table("稳定达产年流动资金", [["应收账款", steady.working.receivable], ["原材料库存", steady.working.material],
+            ${table(`${representativeYear}流动资金`, [["应收账款", steady.working.receivable], ["原材料库存", steady.working.material],
               ["燃料库存", steady.working.fuel], ["在产品", steady.working.inProgress], ["产成品", steady.working.finished],
               ["现金", steady.working.cash], ["减：应付账款", steady.working.payable], ["所需流动资金", steady.workingCapital]])}
           </div>
-          <p>运营第 3 年产销 ${steady.quantity.toLocaleString("zh-CN")} 吨，不含税收入 ${money(steady.revenue)} 万元，应缴增值税 ${money(steady.vat)} 万元，附加税费 ${money(steady.surcharges)} 万元。销项按 ${example.vatRate}% 计算，按案例设定抵扣材料和动力进项税，附加按实缴增值税计算。流动资金按 365 天周转口径逐年计算。</p>
-          <p>固定资产按 ${example.deprYears} 年直线折旧，残值率 ${example.residual}%，年折旧 ${money(report.annualDepreciation)} 万元。技术使用费和开办费分别按 ${example.patentAmortYears} 年和 ${example.startupAmortYears} 年摊销，土地费用保留账面价值。统一所得税率 ${example.incomeTax}%，各年沿用该税率，案例假设亏损可在后续 5 年弥补。</p>
+          <p>${representativeYear}负荷为 ${steady.load}%，按产销 ${steady.quantity.toLocaleString("zh-CN")} ${unit}测算，不含税收入为 ${money(steady.revenue)} 万元，应缴增值税为 ${money(steady.vat)} 万元，附加税费为 ${money(steady.surcharges)} 万元，当年所得税率为 ${steady.taxRate}%。流动资金按 365 天周转口径逐年计算。</p>
+          <p>固定资产按 ${data.deprYears} 年直线折旧，残值率为 ${data.residual}%，折旧期内年折旧额为 ${money(result.annualDepreciation)} 万元。统一所得税率为 ${data.incomeTax}%，已填的分年税率优先。亏损按${data.taxLossMode === "five" ? "后续 5 年内弥补" : "不结转"}测算。</p>
         </section>
         <section class="report-section">
           <h2>项目投资现金流量表</h2>
-          <p class="report-caption">金额单位为万元。第 0 年为期初。建设投资及流动资金在各年年初投入，经营现金流在运营年末确认。期末回收额含剩余流动资金和 ${money(report.assetRecovery)} 万元的资产净回收额。</p>
+          <p class="report-caption">金额单位为万元。第 0 年为期初。建设投资和流动资金变动在各年${data.cashFlowTiming === "opening" ? "年初" : "年末"}计入，经营现金流在运营年末确认。期末回收额含剩余流动资金和 ${money(result.assetRecovery)} 万元的资产净回收额。</p>
           <div class="table-wrap" tabindex="0" role="region" aria-label="项目投资现金流量表">
             <table class="cash-table">
               <thead><tr><th scope="col">时点</th><th scope="col">建设投资</th><th scope="col">流动资金增加</th><th scope="col">经营净流入</th><th scope="col">调整所得税</th><th scope="col">期末回收</th><th scope="col">税前净现金流</th><th scope="col">税后净现金流</th></tr></thead>
-              <tbody>${report.timeline.map((row, index) => `<tr><th scope="row">${index === 0 ? "第 0 年" : `第 ${index} 年末`}</th>
-                ${[row.construction, row.working, row.operating, row.tax, row.recovery, report.preTax[index],
-                  report.afterTax[index]].map(value => `<td class="amount">${money(value)}</td>`).join("")}</tr>`).join("")}</tbody>
+              <tbody>${result.timeline.map((row, index) => `<tr><th scope="row">${index === 0 ? "第 0 年" : `第 ${index} 年末`}</th>
+                ${[row.construction, row.working, row.operating, row.tax, row.recovery, result.preTax[index],
+                  result.afterTax[index]].map(value => `<td class="amount">${money(value)}</td>`).join("")}</tr>`).join("")}</tbody>
             </table>
           </div>
         </section>
@@ -651,15 +691,15 @@
               <thead><tr><th scope="col">情景</th><th scope="col">税后净现值（万元）</th><th scope="col">税后收益率</th><th scope="col">结果</th></tr></thead>
               <tbody>${scenarios.map(([name, result]) => `<tr><th scope="row">${name}</th>
                 <td class="amount">${money(result.npv)}</td><td class="amount">${percent(result.irr)}</td>
-                <td>${passes(result) ? "达到基准" : "未达基准"}</td></tr>`).join("")}</tbody>
+                <td>${benchmarkReport(result, data).status}</td></tr>`).join("")}</tbody>
             </table>
           </div>
-          <p>按 ${example.discountRate}% 税后折现率下净现值非负、税后收益率至少 ${example.minIrr}% 和静态回收期最多 ${example.staticPaybackLimit} 年判断。每个情景重新估算税费和流动资金。</p>
+          <p>每个情景只调整表中所列变量，并重新估算税费、流动资金和评价指标。结论沿用报告首页的财务门槛。</p>
         </section>
         <section class="report-section">
           <h2>测算口径</h2>
-          <p>报告采用融资前项目投资口径。借款、利息、还款、利润分配及资本金折现率用于资金筹措或其他评价口径；项目现金流以建设投资、流动资金、经营净流入、调整所得税和期末回收为基础。</p>
-          <p>案例按产销一致、固定单价、期末资产净回收额为账面净值的 ${example.assetRecovery}% 测算。建设期增值税进项、期末处置税费和设备更新投资未单独模拟。本报告始终使用内置示例参数。</p>
+          <p>结论依据融资前项目投资现金流。资金筹措表列示投入、融资来源及建设期利息。偿债能力和股东回报需另按借款还款与资本金现金流测算。</p>
+          <p>按产销一致、固定单价、期末资产净回收额为账面净值的 ${data.assetRecovery}% 测算。${data.vatMethod === "simple" ? "简易计税情景下，采购成本沿用表中不含税金额。" : ""}建设期增值税进项、期末处置税费和设备更新投资未单独模拟。现金流未出现一次由负转正的符号变化时，内部收益率显示为无法确定。</p>
         </section>`;
     }
 
@@ -873,15 +913,18 @@
       onChange();
     });
 
+    function focusValidationError() {
+      setStatus("请先修正标记的参数");
+      const invalid = form.querySelector(".invalid");
+      if (invalid) {
+        invalid.scrollIntoView({block: "center"});
+        invalid.focus({preventScroll: true});
+      } else byId("investmentShareError").scrollIntoView({block: "center"});
+    }
+
     function save() {
-      if (validate()) {
-        persist("当前参数已保存");
-      } else {
-        setStatus("请先修正标记的参数");
-        const invalid = form.querySelector(".invalid");
-        if (invalid) invalid.focus();
-        else byId("investmentShareError").scrollIntoView({block: "center"});
-      }
+      if (validate()) persist("当前参数已保存");
+      else focusValidationError();
     }
 
     function loadExample() {
@@ -906,6 +949,9 @@
 
     for (const id of ["saveBtn", "saveBtn2"]) byId(id).addEventListener("click", save);
     for (const id of ["resetBtn", "resetBtn2"]) byId(id).addEventListener("click", confirmLoadExample);
+    for (const id of ["generateReport", "generateReport2"]) {
+      byId(id).addEventListener("click", () => { location.hash = "#report"; });
+    }
     byId("exportBtn").addEventListener("click", exportJson);
     const jumps = [...document.querySelectorAll(".jump")];
     for (const button of jumps) {
@@ -916,19 +962,28 @@
     }
 
     function syncView() {
-      const isReport = location.hash === "#sample-report";
+      byId("parameters").hidden = false;
+      const isSample = location.hash === "#sample-report";
+      const requestedReport = location.hash === "#report";
+      const invalid = requestedReport && !validate();
+      if (invalid) history.replaceState(null, "", "#parameters");
+      const isReport = isSample || (requestedReport && !invalid);
+      if (isReport) {
+        const data = isSample ? example : getState();
+        renderReport(data, isSample ? report : evaluate(data), isSample);
+      }
       byId("parameters").hidden = isReport;
       byId("sample-report").hidden = !isReport;
-      const active = byId(isReport ? "reportNav" : "inputNav");
-      const inactive = byId(isReport ? "inputNav" : "reportNav");
+      const active = byId(isSample ? "sampleNav" : isReport ? "reportNav" : "inputNav");
+      for (const link of document.querySelectorAll("nav a")) link.removeAttribute("aria-current");
       active.setAttribute("aria-current", "page");
-      inactive.removeAttribute("aria-current");
       document.title = `项目评估系统 · ${active.textContent}`;
-      if (location.hash === "#guide") byId("guide").scrollIntoView();
+      if (invalid) focusValidationError();
+      else if (location.hash === "#guide") byId("guide").scrollIntoView();
       else window.scrollTo(0, 0);
+      if (isReport) byId("reportTitle").focus({preventScroll: true});
     }
 
-    renderReport();
     window.addEventListener("hashchange", syncView);
     byId("printReport").addEventListener("click", () => window.print());
     try {
