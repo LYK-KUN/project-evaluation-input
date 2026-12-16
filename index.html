@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>项目评估系统 · 参数录入</title>
+  <style>
+    :root {
+      --ink: #25313d;
+      --muted: #6e7c88;
+      --line: #dbe2e7;
+      --paper: #f7f8f6;
+      --panel: #ffffff;
+      --accent: #176b68;
+      --accent-2: #d49a34;
+      --soft: #edf5f3;
+      --danger: #b84242;
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .topbar {
+      position: sticky; top: 0; z-index: 5; color: #fff;
+      background: #23313b; box-shadow: 0 4px 18px #1f2c3630;
+    }
+    .topbar-inner { max-width: 1180px; margin: auto; padding: 16px 24px; display: flex; align-items: center; gap: 24px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; border: 2px solid #e7c06d; border-radius: 8px; color: #e7c06d; }
+    nav { display: flex; gap: 8px; margin-left: auto; }
+    nav a { border-radius: 7px; color: #cbd4d9; padding: 9px 15px; text-decoration: none; }
+    nav a[aria-current], nav a:hover { color: #23313b; background: #f2d38a; }
+    .help-link { color: #f2d38a; text-decoration: none; font-size: 13px; }
+    main { max-width: 1180px; margin: auto; padding: 42px 24px 80px; }
+    .hero { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 26px; }
+    .eyebrow { color: var(--accent); font-size: 12px; font-weight: 700; }
+    h1 { font-size: 32px; line-height: 1.25; margin: 0; font-weight: 700; }
+    .intro { color: var(--muted); max-width: 690px; line-height: 1.8; margin: 0; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn { border: 1px solid var(--line); border-radius: 8px; padding: 11px 16px; background: #fff; color: var(--ink); }
+    .btn.primary { border-color: var(--accent); color: #fff; background: var(--accent); }
+    .btn.gold { border-color: var(--accent-2); background: var(--accent-2); color: #fff; }
+    .btn:hover { filter: brightness(.97); transform: translateY(-1px); }
+    .statusbar { display: flex; align-items: center; gap: 14px; background: var(--soft); border: 1px solid #cfe1dc; padding: 13px 16px; border-radius: 10px; margin: 20px 0 28px; font-size: 13px; }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #36a16c; }
+    .layout { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 24px; align-items: start; }
+    .sidebar { position: sticky; top: 82px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+    .sidebar-title { font-size: 12px; color: var(--muted); padding: 9px 10px 12px; }
+    .jump { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--muted); padding: 10px; border-radius: 7px; font-size: 13px; }
+    .jump:hover, .jump.active { color: var(--accent); background: var(--soft); font-weight: 700; }
+    .section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 16px; overflow: hidden; scroll-margin-top: 100px; }
+    .section-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+    .section-head h2 { margin: 0; font-size: 18px; }
+    .section-head small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+    .section-body { padding: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 22px; }
+    .field { display: grid; gap: 7px; }
+    label { font-size: 13px; color: #475762; }
+    label span { color: var(--muted); font-size: 12px; }
+    input, select { width: 100%; min-height: 42px; border: 1px solid #cfd8de; border-radius: 7px; padding: 9px 11px; background: #fff; color: var(--ink); outline: none; }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #176b6818; }
+    input.invalid, select.invalid { border-color: var(--danger); background: #fff7f7; }
+    .error:empty { display: none; }
+    .hint { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .error { color: var(--danger); font-size: 12px; min-height: 16px; }
+    .full { grid-column: 1 / -1; }
+    .advanced { border-top: 1px dashed var(--line); margin-top: 20px; padding-top: 4px; }
+    .advanced summary { cursor: pointer; color: var(--accent); font-weight: 700; padding: 14px 0; }
+    .year-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 12px; }
+    .year-grid .field { gap: 5px; }
+    .year-grid label { font-size: 12px; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 650px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; font-size: 13px; }
+    th { color: var(--muted); font-weight: 600; background: #fafbfb; }
+    td input { min-height: 36px; padding: 7px 8px; }
+    .remove-row { border: 0; background: transparent; color: var(--danger); font-size: 18px; width: 36px; height: 36px; }
+    .section-note { color: var(--muted); background: #fafbfb; padding: 12px 14px; border-radius: 7px; margin-top: 16px; font-size: 12px; }
+    .detail-heading { font-size: 15px; margin: 20px 0 12px; }
+    .section-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; }
+    .section-actions output { color: var(--accent); font-size: 13px; }
+    .engineering td:nth-child(1) { width: 31%; }
+    .engineering td:nth-child(2), .engineering td:nth-child(3), .engineering td:nth-child(4) { width: 19%; }
+    .engineering th:last-child, .engineering td:last-child { text-align: center; }
+    input[readonly] { background: #f4f7f6; color: #475762; }
+    .validation-note { color: var(--danger); font-size: 13px; margin: 10px 0 0; }
+    footer { text-align: center; color: var(--muted); font-size: 12px; padding-top: 26px; }
+    #guide { scroll-margin-top: 110px; }
+    .report { max-width: 1080px; }
+    .report-heading { display: flex; justify-content: space-between; align-items: end; gap: 14px 24px; flex-wrap: wrap; }
+    .report h1 { font-family: inherit; font-size: 30px; line-height: 1.35; margin: 8px 0 12px; }
+    .report .eyebrow { letter-spacing: 0; }
+    .report-meta { color: var(--muted); font-size: 13px; margin: 0; line-height: 1.7; }
+    .report-summary { background: var(--soft); border-block: 1px solid #cfe1dc; margin: 24px 0 0; padding: 18px 20px; }
+    .report-summary p { margin: 0; line-height: 1.7; }
+    .report-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; margin: 16px 0 0; }
+    .report-metrics dt { color: var(--muted); font-size: 13px; }
+    .report-metrics dd { margin: 4px 0 0; color: var(--accent); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .report-section { border-bottom: 1px solid var(--line); padding: 22px 0; }
+    .report-section h2 { margin: 0 0 10px; font-size: 18px; }
+    .report-section p, .report-section li { line-height: 1.75; font-size: 14px; }
+    .report-section p { margin: 8px 0; }
+    .report-section ul { margin: 8px 0; padding-left: 24px; }
+    .report-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; }
+    .report table { min-width: 0; }
+    .report .cash-table { min-width: 795px; }
+    .report th, .report td { vertical-align: top; }
+    .report .amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .report .report-costs tr:last-child { font-weight: 700; }
+    .report .report-caption { color: var(--muted); font-size: 13px; }
+    @media (max-width: 820px) {
+      .topbar-inner { flex-wrap: wrap; padding: 14px 16px; }
+      nav { order: 3; width: 100%; overflow-x: auto; margin: 0; }
+      nav a { flex: 0 0 auto; }
+      .help-link { margin-left: auto; }
+      main { padding: 28px 14px 60px; }
+      .hero { display: block; }
+      .actions { margin-top: 20px; }
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { position: static; display: flex; overflow-x: auto; gap: 5px; }
+      .sidebar-title { display: none; }
+      .jump { white-space: nowrap; width: auto; }
+      .grid { grid-template-columns: 1fr; }
+      .full { grid-column: auto; }
+    }
+    @media (max-width: 520px) {
+      .report h1 { font-size: 24px; }
+      .report-summary { padding: 14px; }
+      .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .report-split { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body { background: #fff; }
+      .topbar, #printReport { display: none; }
+      main { padding: 0; max-width: none; }
+      .report .table-wrap { overflow: visible; }
+      .report .cash-table { min-width: 0; }
+      .report th, .report td { padding: 5px 4px; font-size: 10px; }
+      .report h2 { break-after: avoid; }
+      .report tr, .report-summary { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><span class="brand-mark">▥</span><span>项目评估系统</span></div>
+      <nav aria-label="主导航"><a id="inputNav" href="#parameters" aria-current="page">参数录入</a><a id="reportNav" href="#sample-report">示例报告</a></nav>
+      <a class="help-link" href="#guide">使用说明 ↗</a>
+    </div>
+  </header>
+
+  <main id="parameters">
+    <section class="hero">
+      <div>
+        <h1>项目参数录入</h1>
+      </div>
+      <div class="actions">
+        <button class="btn" id="resetBtn">载入示例参数</button>
+        <button class="btn" id="exportBtn">导出参数 JSON</button>
+        <button class="btn primary" id="saveBtn">保存当前参数</button>
+      </div>
+    </section>
+    <div class="statusbar"><span class="status-dot"></span><strong id="statusText" role="status"></strong><span id="statusTime"></span><span style="margin-left:auto">录入完成度 <strong id="completion">0%</strong></span></div>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="sidebar-title">快速定位</div>
+        <button class="jump active" data-target="basic">01 基本信息</button>
+        <button class="jump" data-target="capacity">02 建设与运营</button>
+        <button class="jump" data-target="investment">03 建设投资</button>
+        <button class="jump" data-target="finance">04 融资参数</button>
+        <button class="jump" data-target="depreciation">05 折旧与摊销</button>
+        <button class="jump" data-target="cost">06 经营成本</button>
+        <button class="jump" data-target="income">07 收入与税费</button>
+        <button class="jump" data-target="working">08 流动资金</button>
+        <button class="jump" data-target="tax">09 所得税与利润分配</button>
+        <button class="jump" data-target="benchmark">10 评价基准</button>
+      </aside>
+
+      <div id="form">
+        <section class="section" id="basic">
+          <div class="section-head"><h2>01 项目基本信息 <small>项目身份与测算口径</small></h2></div>
+          <div class="section-body">
+            <div class="grid">
+              <div class="field"><label for="projectName">项目名称</label><input id="projectName" data-required placeholder="例如：某县污水处理厂建设项目"><div class="error"></div></div>
+              <div class="field"><label for="projectPlace">建设地点</label><input id="projectPlace" data-required placeholder="例如：四川省成都市"><div class="error"></div></div>
+              <div class="field"><label for="industry">项目所属行业</label><select id="industry"><option>制造业</option><option>建筑业</option><option>交通运输</option><option>能源电力</option><option selected>市政公用</option><option>水利</option><option>服务业</option><option>其他</option></select></div>
+              <div class="field"><label for="industryNote">行业细分 <span>可选</span></label><input id="industryNote" placeholder="例如：纸制品制造"></div>
+              <div class="field"><label for="province">项目所在省份</label><select id="province"><option>北京市</option><option>上海市</option><option>江苏省</option><option>浙江省</option><option>福建省</option><option selected>四川省</option><option>广东省</option><option>云南省</option><option>其他</option></select></div>
+              <div class="field"><label for="taxLocation">纳税人所在地</label><select id="taxLocation"><option>市区</option><option selected>县城/镇</option><option>其他</option></select></div>
+              <div class="field"><label for="org">编制单位 <span>可选</span></label><input id="org" placeholder="例如：项目组"></div>
+              <div class="field"><label for="reportNo">报告编号 <span>可选</span></label><input id="reportNo" placeholder="例如：PROJECT-2026-001"></div>
+              <div class="field"><label for="reportDate">报告日期</label><input id="reportDate" type="date"></div>
+              <div class="field"><label for="policyNote">政策依据或假设备注 <span>可选</span></label><input id="policyNote"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="capacity">
+          <div class="section-head"><h2>02 建设期与运营期 <small>年度参数自动生成</small></h2></div>
+          <div class="section-body">
+            <div class="grid">
+              <div class="field"><label for="buildYears">建设期 <span>年，1–10</span></label><input id="buildYears" type="number" min="1" max="10" value="2"><div class="error"></div></div>
+              <div class="field"><label for="opYears">运营期 <span>年，1–30</span></label><input id="opYears" type="number" min="1" max="30" value="10"><div class="error"></div></div>
+              <div class="field"><label for="designQty">年设计产量</label><input id="designQty" type="number" min="0" step="1"></div>
+              <div class="field"><label for="unit">产量单位</label><select id="unit"><option>吨</option><option>平方米</option><option>立方米</option><option>件</option></select></div>
+            </div>
+            <h3 class="detail-heading">各运营年生产负荷</h3>
+            <div class="year-grid" id="loadGrid" style="margin-top:16px"></div>
+          </div>
+        </section>
+
+        <section class="section" id="investment">
+          <div class="section-head"><h2>03 建设投资 <small>金额单位：万元</small></h2></div>
+          <div class="section-body">
+            <div class="grid">
+              <div class="field"><label for="costEntryMode">建筑及设备费用录入方式</label><select id="costEntryMode"><option value="detail">按工程明细汇总</option><option value="manual">直接录入汇总金额</option></select></div>
+              <div class="field"><label for="construction">建筑工程费</label><input id="construction" type="number" min="0" step="0.01" value="8000"></div>
+              <div class="field"><label for="equipment">设备购置费</label><input id="equipment" type="number" min="0" step="0.01" value="4500"></div>
+              <div class="field"><label for="installation">安装工程费</label><input id="installation" type="number" min="0" step="0.01" value="900"></div>
+              <div class="field"><label for="installationRate">安装费率 <span>占设备购置费 %</span></label><input id="installationRate" type="number" min="0" max="100" step="0.01"></div>
+              <div class="field"><label for="freightRate">设备运杂费率 <span>占设备购置费 %</span></label><input id="freightRate" type="number" min="0" max="100" step="0.01"></div>
+              <div class="field"><label for="land">土地征用费</label><input id="land" type="number" min="0" step="0.01" value="1200"></div>
+              <div class="field"><label for="otherInvestment">其他建设费用</label><input id="otherInvestment" type="number" min="0" step="0.01" value="600"></div>
+              <div class="field"><label for="startupFee">开办费</label><input id="startupFee" type="number" min="0" step="0.01"></div>
+              <div class="field"><label for="patentFee">专利及技术使用费</label><input id="patentFee" type="number" min="0" step="0.01"></div>
+              <div class="field"><label for="reserveRate">基本预备费率 <span>%</span></label><input id="reserveRate" type="number" min="0" max="100" step="0.1" value="5"></div>
+              <div class="field"><label for="priceReserveRate">涨价预备费率 <span>%</span></label><input id="priceReserveRate" type="number" min="0" max="100" step="0.1"></div>
+            </div>
+            <div id="engineeringDetail">
+              <h3 class="detail-heading">工程及设备明细</h3>
+              <div class="table-wrap" tabindex="0" role="region" aria-label="工程及设备明细">
+                <table class="engineering">
+                  <thead><tr><th scope="col">工程或设备</th><th scope="col">面积（平方米）</th><th scope="col">建筑单价（元/平方米）</th><th scope="col">设备费（万元）</th><th scope="col">操作</th></tr></thead>
+                  <tbody id="engineeringRows"></tbody>
+                </table>
+              </div>
+              <div class="section-actions"><button type="button" class="btn" id="addEngineering">＋ 增加一项工程</button></div>
+            </div>
+            <div class="section-actions"><output id="constructionTotal" aria-live="polite"></output></div>
+            <div class="section-note">两项预备费均按预备费前建设投资计算。</div>
+          </div>
+        </section>
+
+        <section class="section" id="finance">
+          <div class="section-head"><h2>04 资金筹措与融资 <small>还款假设</small></h2></div>
+          <div class="section-body">
+            <div class="grid">
+              <div class="field"><label for="capital">项目资本金 <span>万元</span></label><input id="capital" type="number" min="0" step="0.01" value="6000"></div>
+              <div class="field"><label for="loan">长期借款 <span>万元</span></label><input id="loan" type="number" min="0" step="0.01" value="9200"></div>
+              <div class="field"><label for="loanRate">长期借款利率 <span>%</span></label><input id="loanRate" type="number" min="0" max="100" step="0.01" value="3.45"></div>
+              <div class="field"><label for="repayMethod">还款方式</label><select id="repayMethod"><option>等额本金</option><option>等额本息</option><option>运营期末一次偿还</option></select></div>
+              <div class="field"><label for="repayYears">借款偿还年限 <span>年</span></label><input id="repayYears" type="number" min="1" value="10"></div>
+              <div class="field"><label for="loanRatio">长期借款占资金需求比例 <span>%</span></label><input id="loanRatio" type="number" min="0" max="100" step="0.1" readonly></div>
+              <div class="field"><label for="constructionInterestMode">当年新借款计息方式</label><select id="constructionInterestMode"><option value="half">按半年计息</option><option value="full">按全年计息</option></select></div>
+            </div>
+            <h3 class="detail-heading">各建设年投资与借款安排</h3>
+            <div class="year-grid" id="investmentGrid"></div>
+            <div class="section-actions"><button type="button" class="btn" id="evenInvestment">均分投资占比</button><output id="investmentShareTotal" aria-live="polite"></output></div>
+          <p class="validation-note" id="investmentShareError" hidden></p>
+          </div>
+        </section>
+
+        <section class="section" id="depreciation">
+          <div class="section-head"><h2>05 折旧与摊销</h2></div>
+          <div class="section-body grid">
+            <div class="field"><label for="deprYears">固定资产折旧年限 <span>年</span></label><input id="deprYears" type="number" min="1" step="1"></div>
+            <div class="field"><label for="residual">固定资产残值率 <span>%</span></label><input id="residual" type="number" min="0" max="100" step="0.1"></div>
+            <div class="field"><label for="assetRecovery">期末净回收额占账面净值 <span>%</span></label><input id="assetRecovery" type="number" min="0" max="100" step="0.1"></div>
+            <div class="field"><label for="landDepYears">土地费用摊销年限 <span>年，0 表示不摊销</span></label><input id="landDepYears" type="number" min="0" step="1"></div>
+            <div class="field"><label for="patentAmortYears">无形资产摊销年限 <span>年</span></label><input id="patentAmortYears" type="number" min="1" step="1"></div>
+            <div class="field"><label for="startupAmortYears">开办费摊销年限 <span>年</span></label><input id="startupAmortYears" type="number" min="1" step="1"></div>
+          </div>
+        </section>
+
+        <section class="section" id="cost">
+          <div class="section-head"><h2>06 经营成本</h2></div>
+          <div class="section-body">
+            <div class="grid">
+              <div class="field"><label for="material">单位原材料成本 <span data-price-unit></span>（不含税）</label><input id="material" type="number" min="0" step="0.01"></div>
+              <div class="field"><label for="fuel">单位燃料动力成本 <span data-price-unit></span>（不含税）</label><input id="fuel" type="number" min="0" step="0.01"></div>
+              <div class="field"><label for="staff">员工人数 <span>人</span></label><input id="staff" type="number" min="0" step="1" value="80"></div>
+              <div class="field"><label for="wage">人均年工资福利 <span>万元</span></label><input id="wage" type="number" min="0" step="0.01" value="7.2"></div>
+              <div class="field"><label for="repairRate">修理费率 <span>占当年固定资产折旧 %</span></label><input id="repairRate" type="number" min="0" max="100" step="0.1"></div>
+              <div class="field"><label for="otherCostRate">其他费用率 <span>占不含税收入 %</span></label><input id="otherCostRate" type="number" min="0" max="100" step="0.1"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="income">
+          <div class="section-head"><h2>07 营业收入与税费</h2></div>
+          <div class="section-body grid">
+            <div class="field"><label for="price">产品含税单价 <span data-price-unit></span></label><input id="price" type="number" min="0" step="0.01"></div>
+            <div class="field"><label for="vatMethod">增值税计税方式</label><select id="vatMethod"><option value="general">一般计税</option><option value="simple">简易计税</option></select></div>
+            <div class="field"><label for="vatRate">销项税率或简易征收率 <span>%</span></label><input id="vatRate" type="number" min="0" max="100" step="0.1"></div>
+            <div class="field"><label for="materialVatRate">材料进项抵扣税率 <span>%</span></label><input id="materialVatRate" type="number" min="0" max="100" step="0.1"></div>
+            <div class="field"><label for="fuelVatRate">燃料动力进项抵扣税率 <span>%</span></label><input id="fuelVatRate" type="number" min="0" max="100" step="0.1"></div>
+            <div class="field"><label for="cityTaxRate">城市维护建设税率 <span>%</span></label><input id="cityTaxRate" type="number" min="0" max="100" step="0.1"></div>
+            <div class="field"><label for="educationTaxRate">教育费附加率 <span>%</span></label><input id="educationTaxRate" type="number" min="0" max="100" step="0.1"></div>
+            <div class="field"><label for="localEducationTaxRate">地方教育附加率 <span>%</span></label><input id="localEducationTaxRate" type="number" min="0" max="100" step="0.1"></div>
+          </div>
+        </section>
+
+        <section class="section" id="working">
+          <div class="section-head"><h2>08 流动资金 <small>周转天数法</small></h2></div>
+          <div class="section-body grid">
+            <div class="field"><label for="receivableDays">应收账款周转 <span>天</span></label><input id="receivableDays" type="number" min="0" step="1"></div>
+            <div class="field"><label for="materialDays">原材料库存周转 <span>天</span></label><input id="materialDays" type="number" min="0" step="1"></div>
+            <div class="field"><label for="fuelDays">燃料库存周转 <span>天</span></label><input id="fuelDays" type="number" min="0" step="1"></div>
+            <div class="field"><label for="workInProgressDays">在产品周转 <span>天</span></label><input id="workInProgressDays" type="number" min="0" step="1"></div>
+            <div class="field"><label for="finishedDays">产成品周转 <span>天</span></label><input id="finishedDays" type="number" min="0" step="1"></div>
+            <div class="field"><label for="cashDays">现金周转 <span>天</span></label><input id="cashDays" type="number" min="0" step="1"></div>
+            <div class="field"><label for="payableDays">应付账款周转 <span>天</span></label><input id="payableDays" type="number" min="0" step="1"></div>
+            <div class="field"><label for="workingLoanRate">流动资金借款年利率 <span>%</span></label><input id="workingLoanRate" type="number" min="0" max="100" step="0.01"></div>
+            <div class="field"><label for="workingLoanRatio">流动资金借款比例 <span>%</span></label><input id="workingLoanRatio" type="number" min="0" max="100" step="0.1"></div>
+          </div>
+        </section>
+
+        <section class="section" id="tax">
+          <div class="section-head"><h2>09 所得税与利润分配</h2></div>
+          <div class="section-body">
+            <div class="grid">
+              <div class="field"><label for="incomeTax">统一所得税率 <span>%</span></label><input id="incomeTax" type="number" min="0" max="100" step="0.1"></div>
+              <div class="field"><label for="taxLossMode">亏损处理</label><select id="taxLossMode"><option value="none">不结转</option><option value="five">模拟 5 年结转</option></select></div>
+              <div class="field"><label for="reserveProfitRate">盈余公积提取比例 <span>%</span></label><input id="reserveProfitRate" type="number" min="0" max="100" step="0.1"></div>
+              <div class="field"><label for="welfareProfitRate">公益金提取比例 <span>%</span></label><input id="welfareProfitRate" type="number" min="0" max="100" step="0.1"></div>
+            </div>
+            <h3 class="detail-heading">各运营年所得税率 <small class="hint">留空采用统一税率</small></h3>
+            <div class="year-grid" id="taxGrid"></div>
+          </div>
+        </section>
+
+        <section class="section" id="benchmark">
+          <div class="section-head"><h2>10 评价基准</h2></div>
+          <div class="section-body grid">
+            <div class="field"><label for="cashFlowTiming">建设投资与流动资金投入时点</label><select id="cashFlowTiming"><option value="opening">各年年初投入</option><option value="closing">各年年末归集</option></select></div>
+            <div class="field"><label for="discountRate">项目投资税后基准折现率 <span>%</span></label><input id="discountRate" type="number" min="0" max="100" step="0.1"></div>
+            <div class="field"><label for="preTaxDiscountRate">项目投资税前基准折现率 <span>%</span></label><input id="preTaxDiscountRate" type="number" min="0" max="100" step="0.1"></div>
+            <div class="field"><label for="equityDiscountRate">资本金税后基准折现率 <span>%</span></label><input id="equityDiscountRate" type="number" min="0" max="100" step="0.1"></div>
+            <div class="field"><label for="minIrr">最低可接受内部收益率 <span>%</span></label><input id="minIrr" type="number" min="0" max="100" step="0.1"></div>
+            <div class="field"><label for="staticPaybackLimit">基准静态回收期 <span>年，可选</span></label><input id="staticPaybackLimit" type="number" min="0" step="0.1"></div>
+            <div class="field"><label for="discountedPaybackLimit">基准动态回收期 <span>年，可选</span></label><input id="discountedPaybackLimit" type="number" min="0" step="0.1"></div>
+          </div>
+        </section>
+        <div class="actions" style="justify-content:flex-end">
+          <button class="btn" id="resetBtn2">载入示例参数</button>
+          <button class="btn primary" id="saveBtn2">保存当前参数</button>
+        </div>
+      </div>
+    </div>
+    <footer id="guide">参数草稿保存在当前浏览器中，可导出 JSON。示例报告使用系统内置的项目参数。</footer>
+  </main>
+  <main id="sample-report" class="report" aria-labelledby="reportTitle" hidden>
+    <div class="report-heading">
+      <div>
+        <div class="eyebrow">教学案例 · 财务评估报告</div>
+        <h1 id="reportTitle"></h1>
+        <p class="report-meta" id="reportMeta"></p>
+      </div>
+      <button type="button" class="btn" id="printReport">打印报告</button>
+    </div>
+    <div id="reportContent"></div>
+  </main>
+  <script>
+    const STORAGE_KEY = "project-evaluation-input-v1";
+    const byId = id => document.getElementById(id);
+    const form = byId("form");
+    const fields = [...form.querySelectorAll("input, select")];
+    const rows = byId("engineeringRows");
+    const loadGrid = byId("loadGrid");
+    const investmentGrid = byId("investmentGrid");
+    const taxGrid = byId("taxGrid");
+    const moneyFormat = new Intl.NumberFormat("zh-CN", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const money = value => moneyFormat.format(value);
+    const roundMoney = value => Math.round((value + Number.EPSILON) * 100) / 100;
+    const sum = values => values.reduce((total, value) => total + Number(value), 0);
+    const fraction = value => Number(value) / 100;
+    const percent = value => value === null ? "无法确定" : `${value.toFixed(2)}%`;
+    const yearsText = value => value === null ? "测算期内未回收" : `${value.toFixed(2)} 年`;
+
+    const example = {
+      projectName: "年产 8,000 吨瓦楞纸箱加工项目",
+      projectPlace: "浙江省湖州市长兴县（示例选址）",
+      industry: "制造业", industryNote: "纸制品制造", province: "浙江省", taxLocation: "县城/镇",
+      org: "课程项目组", reportNo: "DEMO-2026-001", reportDate: "2026-12-16",
+      policyNote: "虚构教学案例，税率和其他数据均为测算假设",
+      buildYears: 2, opYears: 12, designQty: 8000, unit: "吨",
+      costEntryMode: "detail", construction: 980, equipment: 1240, installation: 136.4,
+      installationRate: 11, freightRate: 2, land: 360, otherInvestment: 160,
+      startupFee: 24, patentFee: 16, reserveRate: 4, priceReserveRate: 1,
+      engineering: [
+        {name: "生产车间与纸箱加工线", area: 4200, unitCost: 1800, equipment: 960},
+        {name: "原料及成品仓库", area: 1100, unitCost: 1600, equipment: 90},
+        {name: "质检与公用配套", area: 240, unitCost: 2000, equipment: 190}
+      ],
+      loan: 1200, loanRate: 4.2, repayMethod: "等额本金", repayYears: 6, constructionInterestMode: "half",
+      investmentShares: [55, 45], loanDraws: [650, 550],
+      deprYears: 12, residual: 5, assetRecovery: 90, landDepYears: 0,
+      patentAmortYears: 8, startupAmortYears: 5,
+      material: 2800, fuel: 150, staff: 36, wage: 8.5, repairRate: 8, otherCostRate: 4,
+      price: 5198, vatMethod: "general", vatRate: 13, materialVatRate: 13, fuelVatRate: 13,
+      cityTaxRate: 5, educationTaxRate: 3, localEducationTaxRate: 2,
+      receivableDays: 30, materialDays: 24, fuelDays: 0, workInProgressDays: 3,
+      finishedDays: 10, cashDays: 15, payableDays: 25, workingLoanRate: 4, workingLoanRatio: 0,
+      incomeTax: 25, taxLossMode: "five", reserveProfitRate: 10, welfareProfitRate: 0,
+      annualIncomeTax: Array(12).fill(""),
+      cashFlowTiming: "opening", discountRate: 8, preTaxDiscountRate: 8,
+      equityDiscountRate: 10, minIrr: 8, staticPaybackLimit: 10, discountedPaybackLimit: "",
+      loads: [65, 85, ...Array(10).fill(95)]
+    };
+
+    function engineeringTotals(items) {
+      return {
+        construction: roundMoney(sum(items.map(item => Number(item.area) * Number(item.unitCost) / 10000))),
+        equipment: roundMoney(sum(items.map(item => item.equipment)))
+      };
+    }
+
+    function investmentTotals(sample) {
+      const {construction, equipment} = sample.costEntryMode === "detail"
+        ? engineeringTotals(sample.engineering)
+        : {construction: Number(sample.construction), equipment: Number(sample.equipment)};
+      const installation = sample.costEntryMode === "detail"
+        ? roundMoney(equipment * fraction(sample.installationRate)) : Number(sample.installation);
+      const freight = roundMoney(equipment * fraction(sample.freightRate));
+      const base = sum([construction, equipment, installation, freight, sample.land,
+        sample.otherInvestment, sample.startupFee, sample.patentFee]);
+      const reserve = roundMoney(base * fraction(sample.reserveRate));
+      const priceReserve = roundMoney(base * fraction(sample.priceReserveRate));
+      return {construction, equipment, installation, freight, reserve, priceReserve,
+        total: roundMoney(base + reserve + priceReserve)};
+    }
+
+    function operatingEstimates(sample, investment) {
+      const fixedAssets = investment.total - sum([sample.land, sample.patentFee, sample.startupFee]);
+      const residualValue = fixedAssets * fraction(sample.residual);
+      const depreciation = (fixedAssets - residualValue) / sample.deprYears;
+      const taxExclusivePrice = sample.price / (1 + fraction(sample.vatRate));
+      const wages = sample.staff * sample.wage;
+      let vatCredit = 0;
+      let losses = [];
+      const operations = sample.loads.map((load, index) => {
+        const quantity = sample.designQty * fraction(load);
+        const revenue = quantity * taxExclusivePrice / 10000;
+        const material = quantity * sample.material / 10000;
+        const fuel = quantity * sample.fuel / 10000;
+        const depr = index < sample.deprYears ? depreciation : 0;
+        const repair = depr * fraction(sample.repairRate);
+        const other = revenue * fraction(sample.otherCostRate);
+        const cost = material + fuel + wages + repair + other;
+        const outputVat = revenue * fraction(sample.vatRate);
+        const inputVat = sample.vatMethod === "general"
+          ? material * fraction(sample.materialVatRate) + fuel * fraction(sample.fuelVatRate) : 0;
+        const previousVatCredit = vatCredit;
+        const vat = Math.max(0, outputVat - inputVat - vatCredit);
+        vatCredit = Math.max(0, inputVat + vatCredit - outputVat);
+        const surcharges = vat * fraction(sum([sample.cityTaxRate, sample.educationTaxRate, sample.localEducationTaxRate]));
+        const landAmort = index < sample.landDepYears ? sample.land / sample.landDepYears : 0;
+        const patentAmort = index < sample.patentAmortYears ? sample.patentFee / sample.patentAmortYears : 0;
+        const startupAmort = index < sample.startupAmortYears ? sample.startupFee / sample.startupAmortYears : 0;
+        const operatingCash = revenue - cost - surcharges + previousVatCredit - vatCredit;
+        const profit = revenue - cost - surcharges - depr - landAmort - patentAmort - startupAmort;
+        let taxable = Math.max(0, profit);
+        if (sample.taxLossMode === "five") {
+          losses = losses.filter(loss => loss.until >= index && loss.amount > 0);
+          for (const loss of losses) {
+            const used = Math.min(taxable, loss.amount);
+            taxable -= used;
+            loss.amount -= used;
+          }
+          if (profit < 0) losses.push({amount: -profit, until: index + 5});
+        }
+        const taxRate = sample.annualIncomeTax[index] === "" ? sample.incomeTax : sample.annualIncomeTax[index];
+        const incomeTax = taxable * fraction(taxRate);
+        const working = {
+          receivable: revenue * sample.receivableDays / 365,
+          material: material * sample.materialDays / 365,
+          fuel: fuel * sample.fuelDays / 365,
+          inProgress: (material + fuel + wages + repair) * sample.workInProgressDays / 365,
+          finished: cost * sample.finishedDays / 365,
+          cash: (wages + other) * sample.cashDays / 365,
+          payable: (material + fuel) * sample.payableDays / 365
+        };
+        const workingCapital = Math.max(0, working.receivable + working.material + working.fuel
+          + working.inProgress + working.finished + working.cash - working.payable);
+        return {load, quantity, revenue, material, fuel, cost, repair, other, vat, surcharges, depr,
+          landAmort, patentAmort, startupAmort, taxRate, incomeTax, operatingCash, working, workingCapital};
+      });
+      const fixedBook = fixedAssets - depreciation * Math.min(sample.opYears, sample.deprYears);
+      const landBook = sample.landDepYears > 0
+        ? sample.land * Math.max(0, 1 - sample.opYears / sample.landDepYears) : Number(sample.land);
+      return {operations, wages, annualDepreciation: depreciation, taxExclusivePrice,
+        assetRecovery: (fixedBook + landBook) * fraction(sample.assetRecovery)};
+    }
+
+    function fundingEstimate(sample, investment, operations) {
+      let balance = 0;
+      const annualInterest = sample.loanDraws.map(draw => {
+        const exposure = balance + Number(draw) * (sample.constructionInterestMode === "full" ? 1 : 0.5);
+        const interest = roundMoney(exposure * fraction(sample.loanRate));
+        balance += Number(draw) + interest;
+        return interest;
+      });
+      const constructionInterest = sum(annualInterest);
+      const peakWorkingCapital = Math.max(0, ...operations.map(year => year.workingCapital));
+      const workingLoan = roundMoney(peakWorkingCapital * fraction(sample.workingLoanRatio));
+      const total = roundMoney(investment.total + constructionInterest + peakWorkingCapital);
+      return {annualInterest, constructionInterest, peakWorkingCapital, workingLoan, total};
+    }
+
+    function npv(flows, rate) {
+      return flows.reduce((total, flow, year) => total + flow / (1 + rate) ** year, 0);
+    }
+
+    function irr(flows) {
+      const signs = flows.filter(flow => Math.abs(flow) > 1e-8).map(Math.sign);
+      if (signs[0] !== -1 || signs.slice(1).filter((sign, index) => sign !== signs[index]).length !== 1) return null;
+      let low = -0.99;
+      let high = 1;
+      while (high < 1024 && npv(flows, high) > 0) high *= 2;
+      if (npv(flows, low) < 0 || npv(flows, high) > 0) return null;
+      for (let i = 0; i < 60; i += 1) {
+        const middle = (low + high) / 2;
+        if (npv(flows, middle) > 0) low = middle;
+        else high = middle;
+      }
+      return (low + high) / 2 * 100;
+    }
+
+    function payback(flows) {
+      let cumulative = flows[0];
+      for (let year = 1; year < flows.length; year += 1) {
+        const next = cumulative + flows[year];
+        if (cumulative < 0 && next >= 0) return year - 1 - cumulative / flows[year];
+        cumulative = next;
+      }
+      return null;
+    }
+
+    function evaluate(sample) {
+      const investment = investmentTotals(sample);
+      const operationsModel = operatingEstimates(sample, investment);
+      const {operations, assetRecovery} = operationsModel;
+      const funding = fundingEstimate(sample, investment, operations);
+      const opening = sample.cashFlowTiming === "opening";
+      const timeline = Array.from({length: sample.buildYears + sample.opYears + 1},
+        () => ({construction: 0, working: 0, operating: 0, tax: 0, recovery: 0}));
+      sample.investmentShares.forEach((share, index) => {
+        timeline[index + (opening ? 0 : 1)].construction = investment.total * fraction(share);
+      });
+      let previousWorking = 0;
+      operations.forEach((year, index) => {
+        const boundary = sample.buildYears + index;
+        timeline[boundary + (opening ? 0 : 1)].working = year.workingCapital - previousWorking;
+        timeline[boundary + 1].operating = year.operatingCash;
+        timeline[boundary + 1].tax = year.incomeTax;
+        previousWorking = year.workingCapital;
+      });
+      timeline.at(-1).recovery = previousWorking + assetRecovery;
+      const preTax = timeline.map(row => row.operating + row.recovery - row.construction - row.working);
+      const afterTax = preTax.map((flow, index) => flow - timeline[index].tax);
+      const discount = fraction(sample.discountRate);
+      return {...operationsModel, investment, funding, timeline, preTax, afterTax,
+        npv: npv(afterTax, discount), preTaxNpv: npv(preTax, fraction(sample.preTaxDiscountRate)),
+        irr: irr(afterTax), preTaxIrr: irr(preTax), payback: payback(afterTax),
+        discountedPayback: payback(afterTax.map((flow, year) => flow / (1 + discount) ** year))};
+    }
+
+    const report = evaluate(example);
+    example.capital = roundMoney(report.funding.total - example.loan - report.funding.workingLoan);
+    example.loanRatio = Math.round(example.loan / report.funding.total * 1000) / 10;
+
+    function renderReport() {
+      const passes = result => result.npv >= 0 && result.irr !== null && result.irr >= example.minIrr
+        && (example.staticPaybackLimit === "" || (result.payback !== null && result.payback <= example.staticPaybackLimit))
+        && (example.discountedPaybackLimit === "" || (result.discountedPayback !== null
+          && result.discountedPayback <= example.discountedPaybackLimit));
+      const table = (title, data) => `<table class="report-costs">
+        <thead><tr><th scope="col">${title}</th><th scope="col" class="amount">万元</th></tr></thead>
+        <tbody>${data.map(([name, value]) => `<tr><th scope="row">${name}</th><td class="amount">${money(value)}</td></tr>`).join("")}</tbody>
+      </table>`;
+      const scenarios = [
+        ["基准情景", report],
+        ["售价下降 5%", evaluate({...example, price: example.price * 0.95})],
+        ["原材料单价上涨 5%", evaluate({...example, material: example.material * 1.05})]
+      ];
+      const steady = report.operations[2];
+      const {investment, funding} = report;
+      byId("reportTitle").textContent = example.projectName;
+      byId("reportMeta").textContent = `${example.reportNo} · ${example.org} · ${example.reportDate} · 虚构教学案例`;
+      byId("reportContent").innerHTML = `
+        <section class="report-summary" aria-label="评估摘要">
+          <p><strong>${passes(report) ? "基准情景达到设定的财务门槛。" : "基准情景未达到设定的财务门槛。"}</strong></p>
+          <dl class="report-metrics">
+            <div><dt>税后净现值（折现率 ${example.discountRate}%）</dt><dd>${money(report.npv)} 万元</dd></div>
+            <div><dt>税后内部收益率</dt><dd>${percent(report.irr)}</dd></div>
+            <div><dt>静态回收期（含建设期）</dt><dd>${yearsText(report.payback)}</dd></div>
+            <div><dt>税前净现值（折现率 ${example.preTaxDiscountRate}%）</dt><dd>${money(report.preTaxNpv)} 万元</dd></div>
+            <div><dt>税前内部收益率</dt><dd>${percent(report.preTaxIrr)}</dd></div>
+            <div><dt>动态回收期（含建设期）</dt><dd>${yearsText(report.discountedPayback)}</dd></div>
+          </dl>
+        </section>
+        <section class="report-section">
+          <h2>项目概况</h2>
+          <p>拟在${example.projectPlace}建设瓦楞纸箱加工产线，面向当地制造与电商企业。建设期 ${example.buildYears} 年，运营期 ${example.opYears} 年，年设计产量 8,000 吨。前两年负荷为 65% 和 85%，第三年起按 95% 测算。含税单价 ${money(example.price)} 元/吨，折合不含税 ${money(report.taxExclusivePrice)} 元/吨。</p>
+        </section>
+        <section class="report-section">
+          <h2>建设投资与资金筹措</h2>
+          <div class="report-split">
+            ${table("建设投资明细", [["建筑工程费", investment.construction], ["设备购置费", investment.equipment],
+              ["安装工程费", investment.installation], ["设备运杂费", investment.freight], ["土地征用费", example.land],
+              ["其他建设费用", example.otherInvestment], ["开办费", example.startupFee], ["专利及技术使用费", example.patentFee],
+              ["基本预备费", investment.reserve], ["涨价预备费", investment.priceReserve], ["建设投资合计", investment.total]])}
+            ${table("资金需求与来源", [["建设投资", investment.total], ["建设期利息", funding.constructionInterest],
+              ["峰值流动资金", funding.peakWorkingCapital], ["资金需求合计", funding.total], ["项目资本金", example.capital],
+              ["长期借款", example.loan], ["流动资金借款", funding.workingLoan],
+              ["资金来源合计", sum([example.capital, example.loan, funding.workingLoan])]])}
+          </div>
+          <p>两年投资占比为 55% 和 45%，分别提款 650 和 550 万元。以前年度贷款余额（含资本化利息）按全年计息，当年提款按半年计息。贷款年利率 ${example.loanRate}%，运营期拟按${example.repayMethod}分 ${example.repayYears} 年偿还。</p>
+        </section>
+        <section class="report-section">
+          <h2>经营成本、税费与流动资金</h2>
+          <div class="report-split">
+            ${table("稳定达产年经营成本", [["原材料", steady.material], ["动力", steady.fuel], ["工资福利", report.wages],
+              ["修理费", steady.repair], ["其他费用", steady.other], ["经营成本合计", steady.cost]])}
+            ${table("稳定达产年流动资金", [["应收账款", steady.working.receivable], ["原材料库存", steady.working.material],
+              ["燃料库存", steady.working.fuel], ["在产品", steady.working.inProgress], ["产成品", steady.working.finished],
+              ["现金", steady.working.cash], ["减：应付账款", steady.working.payable], ["所需流动资金", steady.workingCapital]])}
+          </div>
+          <p>运营第 3 年产销 ${steady.quantity.toLocaleString("zh-CN")} 吨，不含税收入 ${money(steady.revenue)} 万元，应缴增值税 ${money(steady.vat)} 万元，附加税费 ${money(steady.surcharges)} 万元。销项按 ${example.vatRate}% 计算，按案例设定抵扣材料和动力进项税，附加按实缴增值税计算。流动资金按 365 天周转口径逐年计算。</p>
+          <p>固定资产按 ${example.deprYears} 年直线折旧，残值率 ${example.residual}%，年折旧 ${money(report.annualDepreciation)} 万元。技术使用费和开办费分别按 ${example.patentAmortYears} 年和 ${example.startupAmortYears} 年摊销，土地费用保留账面价值。统一所得税率 ${example.incomeTax}%，各年沿用该税率，案例假设亏损可在后续 5 年弥补。</p>
+        </section>
+        <section class="report-section">
+          <h2>项目投资现金流量表</h2>
+          <p class="report-caption">金额单位为万元。第 0 年为期初。建设投资及流动资金在各年年初投入，经营现金流在运营年末确认。期末回收额含剩余流动资金和 ${money(report.assetRecovery)} 万元的资产净回收额。</p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="项目投资现金流量表">
+            <table class="cash-table">
+              <thead><tr><th scope="col">时点</th><th scope="col">建设投资</th><th scope="col">流动资金增加</th><th scope="col">经营净流入</th><th scope="col">调整所得税</th><th scope="col">期末回收</th><th scope="col">税前净现金流</th><th scope="col">税后净现金流</th></tr></thead>
+              <tbody>${report.timeline.map((row, index) => `<tr><th scope="row">${index === 0 ? "第 0 年" : `第 ${index} 年末`}</th>
+                ${[row.construction, row.working, row.operating, row.tax, row.recovery, report.preTax[index],
+                  report.afterTax[index]].map(value => `<td class="amount">${money(value)}</td>`).join("")}</tr>`).join("")}</tbody>
+            </table>
+          </div>
+        </section>
+        <section class="report-section">
+          <h2>敏感性分析</h2>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="敏感性分析表">
+            <table>
+              <thead><tr><th scope="col">情景</th><th scope="col">税后净现值（万元）</th><th scope="col">税后收益率</th><th scope="col">结果</th></tr></thead>
+              <tbody>${scenarios.map(([name, result]) => `<tr><th scope="row">${name}</th>
+                <td class="amount">${money(result.npv)}</td><td class="amount">${percent(result.irr)}</td>
+                <td>${passes(result) ? "达到基准" : "未达基准"}</td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+          <p>按 ${example.discountRate}% 税后折现率下净现值非负、税后收益率至少 ${example.minIrr}% 和静态回收期最多 ${example.staticPaybackLimit} 年判断。每个情景重新估算税费和流动资金。</p>
+        </section>
+        <section class="report-section">
+          <h2>测算口径</h2>
+          <p>报告采用融资前项目投资口径。借款、利息、还款、利润分配及资本金折现率用于资金筹措或其他评价口径；项目现金流以建设投资、流动资金、经营净流入、调整所得税和期末回收为基础。</p>
+          <p>案例按产销一致、固定单价、期末资产净回收额为账面净值的 ${example.assetRecovery}% 测算。建设期增值税进项、期末处置税费和设备更新投资未单独模拟。本报告始终使用内置示例参数。</p>
+        </section>`;
+    }
+
+    function setStatus(message) {
+      byId("statusText").textContent = message;
+      const time = new Intl.DateTimeFormat("zh-CN", {hour: "2-digit", minute: "2-digit"}).format(new Date());
+      byId("statusTime").textContent = `最近更新 ${time}`;
+    }
+
+    function appendYearInput(grid, id, label, unit, value, {max = "", step = "0.01", optional = false} = {}) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "field";
+      wrapper.innerHTML = `<label for="${id}">${label} <span>${unit}</span></label>
+        <input id="${id}" type="number" min="0" step="${step}" ${max === "" ? "" : `max="${max}"`} aria-describedby="${id}-error">
+        <div class="error" id="${id}-error"></div>`;
+      const input = wrapper.querySelector("input");
+      input.value = value;
+      if (optional) input.dataset.optional = "";
+      grid.appendChild(wrapper);
+    }
+
+    const readValues = root => [...root.querySelectorAll("input")].map(input => input.value);
+    const validPeriod = input => input.value !== "" && input.validity.valid;
+
+    function renderOperations(loads, taxes) {
+      loadGrid.replaceChildren();
+      taxGrid.replaceChildren();
+      const period = byId("opYears");
+      const count = validPeriod(period) ? Number(period.value) : loads.length;
+      for (let index = 0; index < count; index += 1) {
+        const label = `运营第 ${index + 1} 年`;
+        appendYearInput(loadGrid, `load-${index}`, label, "%", loads[index] ?? loads.at(-1) ?? 65, {max: 100, step: "0.1"});
+        appendYearInput(taxGrid, `tax-${index}`, label, "%", taxes[index] ?? "", {max: 100, step: "0.1", optional: true});
+      }
+    }
+
+    function splitEqually(amount, count) {
+      const cents = Math.round(amount * 100);
+      const wholeShare = Math.floor(cents / count);
+      return Array.from({length: count}, (_, index) => (wholeShare + (index < cents % count ? 1 : 0)) / 100);
+    }
+
+    function renderConstructionYears(shares, draws) {
+      investmentGrid.replaceChildren();
+      const period = byId("buildYears");
+      const count = validPeriod(period) ? Number(period.value) : shares.length;
+      for (let index = 0; index < count; index += 1) {
+        const label = `建设第 ${index + 1} 年`;
+        appendYearInput(investmentGrid, `share-${index}`, `${label}投资`, "%", shares[index] ?? 0, {max: 100});
+        appendYearInput(investmentGrid, `draw-${index}`, `${label}借款`, "万元", draws[index] ?? 0);
+      }
+    }
+
+    function addEngineeringRow(data = {}) {
+      const row = rows.insertRow();
+      for (const [key, label] of [["name", "工程或设备名称"], ["area", "面积（平方米）"],
+        ["unitCost", "建筑单价（元/平方米）"], ["equipment", "设备费（万元）"]]) {
+        const input = document.createElement("input");
+        input.dataset.key = key;
+        input.setAttribute("aria-label", label);
+        if (key === "name") {
+          input.dataset.required = "";
+          input.value = data[key] ?? "";
+        } else {
+          input.type = "number";
+          input.min = "0";
+          input.step = "0.01";
+          input.value = data[key] ?? 0;
+        }
+        row.insertCell().appendChild(input);
+      }
+      row.insertCell().innerHTML = '<button type="button" class="remove-row" title="删除工程明细" aria-label="删除工程明细">×</button>';
+      return row;
+    }
+
+    function getState() {
+      const data = Object.fromEntries(fields.map(field => [field.id, field.value]));
+      data.schemaVersion = 2;
+      data.loads = readValues(loadGrid);
+      data.annualIncomeTax = readValues(taxGrid);
+      data.investmentShares = readValuesByPrefix(investmentGrid, "share-");
+      data.loanDraws = readValuesByPrefix(investmentGrid, "draw-");
+      data.engineering = [...rows.rows].map(row => Object.fromEntries(
+        [...row.querySelectorAll("input")].map(input => [input.dataset.key, input.value])));
+      return data;
+    }
+
+    function readValuesByPrefix(grid, prefix) {
+      return [...grid.querySelectorAll(`input[id^="${prefix}"]`)].map(field => field.value);
+    }
+
+    function restoreDraft(saved) {
+      if (!saved || typeof saved !== "object" || Array.isArray(saved)) return example;
+      if (saved.schemaVersion === 2) return {...example, ...saved};
+      const years = Number(saved.buildYears);
+      const count = Number.isInteger(years) && years >= 1 && years <= 10 ? years : example.buildYears;
+      return {...example, ...saved, costEntryMode: "manual", freightRate: 0, startupFee: 0, patentFee: 0,
+        priceReserveRate: 0, engineering: [], investmentShares: splitEqually(100, count),
+        loanDraws: splitEqually(Number(saved.loan ?? example.loan) || 0, count)};
+    }
+
+    function applyState(data) {
+      for (const field of fields) field.value = data[field.id] ?? "";
+      rows.replaceChildren();
+      for (const item of data.engineering) addEngineeringRow(item);
+      renderOperations(data.loads.slice(0, 30), data.annualIncomeTax.slice(0, 30));
+      renderConstructionYears(data.investmentShares.slice(0, 10), data.loanDraws.slice(0, 10));
+      updateDerived();
+    }
+
+    function updateDerived() {
+      for (const label of form.querySelectorAll("[data-price-unit]")) label.textContent = `元/${byId("unit").value}`;
+      const detail = byId("costEntryMode").value === "detail";
+      byId("engineeringDetail").hidden = !detail;
+      for (const id of ["construction", "equipment", "installation"]) byId(id).readOnly = detail;
+      byId("installationRate").disabled = !detail;
+      const generalVat = byId("vatMethod").value === "general";
+      byId("materialVatRate").disabled = !generalVat;
+      byId("fuelVatRate").disabled = !generalVat;
+      const state = getState();
+      const amounts = investmentTotals(state);
+      if (detail) {
+        for (const id of ["construction", "equipment", "installation"]) byId(id).value = amounts[id];
+      }
+      byId("constructionTotal").textContent = `建设投资合计 ${money(amounts.total)} 万元`;
+      const shareTotal = sum(state.investmentShares);
+      const drawTotal = sum(state.loanDraws);
+      byId("investmentShareTotal").textContent = `投资占比合计 ${percent(shareTotal)} · 借款合计 ${money(drawTotal)} 万元`;
+      const {operations} = operatingEstimates(state, amounts);
+      const total = fundingEstimate(state, amounts, operations).total;
+      byId("loanRatio").value = total > 0 ? Math.round(Number(state.loan) / total * 1000) / 10 : "";
+      const required = checkedFields();
+      const filled = required.filter(field => field.value.trim() !== "").length;
+      byId("completion").textContent = `${Math.round(filled / required.length * 100)}%`;
+    }
+
+    function checkedFields() {
+      return [...form.querySelectorAll("[data-required], input[type=number]")].filter(field =>
+        !field.closest("[hidden]") && !field.disabled && !field.readOnly && !field.hasAttribute("data-optional")
+          && !["staticPaybackLimit", "discountedPaybackLimit"].includes(field.id));
+    }
+
+    function validate() {
+      const required = new Set(checkedFields());
+      let valid = true;
+      for (const field of form.querySelectorAll("input")) {
+        const visible = !field.closest("[hidden]") && !field.disabled && !field.readOnly;
+        const missing = required.has(field) && field.value.trim() === "";
+        const invalid = visible && (missing || !field.validity.valid);
+        field.classList.toggle("invalid", invalid);
+        field.setAttribute("aria-invalid", String(invalid));
+        const message = invalid ? (missing ? "请填写此项" : "请检查范围或小数位数") : "";
+        const error = field.parentElement.querySelector(".error");
+        if (error) error.textContent = message;
+        if (message) field.title = message;
+        else field.removeAttribute("title");
+        valid = valid && !invalid;
+      }
+      const state = getState();
+      const issues = [];
+      if (Math.abs(sum(state.investmentShares) - 100) > 0.001) issues.push("各建设年投资占比合计须为 100%。");
+      if (Math.abs(sum(state.loanDraws) - Number(state.loan)) > 0.001) issues.push("分年借款合计须与长期借款一致。");
+      const error = byId("investmentShareError");
+      error.textContent = issues.join(" ");
+      error.hidden = issues.length === 0;
+      return valid && !issues.length;
+    }
+
+    function persist(message) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(getState()));
+        setStatus(message);
+      } catch {
+        setStatus("浏览器无法保存草稿，可导出参数 JSON");
+      }
+    }
+
+    function onChange() {
+      updateDerived();
+      validate();
+      persist("当前参数已自动保存");
+    }
+
+    form.addEventListener("input", event => {
+      const field = event.target;
+      if (field.id === "opYears" && validPeriod(field)) renderOperations(readValues(loadGrid), readValues(taxGrid));
+      if (field.id === "buildYears" && validPeriod(field)) {
+        const {investmentShares, loanDraws} = getState();
+        renderConstructionYears(investmentShares, loanDraws);
+      }
+      onChange();
+    });
+
+    byId("addEngineering").addEventListener("click", () => {
+      addEngineeringRow().querySelector("input").focus();
+      onChange();
+    });
+    rows.addEventListener("click", event => {
+      const button = event.target.closest(".remove-row");
+      if (!button) return;
+      const row = button.closest("tr");
+      const next = row.nextElementSibling || row.previousElementSibling;
+      row.remove();
+      (next?.querySelector(".remove-row") ?? byId("addEngineering")).focus();
+      onChange();
+    });
+    byId("evenInvestment").addEventListener("click", () => {
+      const inputs = [...investmentGrid.querySelectorAll('input[id^="share-"]')];
+      const shares = splitEqually(100, inputs.length);
+      inputs.forEach((field, index) => { field.value = shares[index]; });
+      onChange();
+    });
+
+    function save() {
+      if (validate()) {
+        persist("当前参数已保存");
+      } else {
+        setStatus("请先修正标记的参数");
+        const invalid = form.querySelector(".invalid");
+        if (invalid) invalid.focus();
+        else byId("investmentShareError").scrollIntoView({block: "center"});
+      }
+    }
+
+    function loadExample() {
+      applyState(example);
+      validate();
+      persist("已载入瓦楞纸箱项目示例");
+    }
+
+    function confirmLoadExample() {
+      if (window.confirm("载入示例会替换当前浏览器中的参数草稿，继续吗？")) loadExample();
+    }
+
+    function exportJson() {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(getState(), null, 2)], {type: "application/json"}));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${byId("projectName").value || "项目参数"}-参数.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus("参数 JSON 已导出");
+    }
+
+    for (const id of ["saveBtn", "saveBtn2"]) byId(id).addEventListener("click", save);
+    for (const id of ["resetBtn", "resetBtn2"]) byId(id).addEventListener("click", confirmLoadExample);
+    byId("exportBtn").addEventListener("click", exportJson);
+    const jumps = [...document.querySelectorAll(".jump")];
+    for (const button of jumps) {
+      button.addEventListener("click", () => {
+        for (const jump of jumps) jump.classList.toggle("active", jump === button);
+        byId(button.dataset.target).scrollIntoView({behavior: "smooth"});
+      });
+    }
+
+    function syncView() {
+      const isReport = location.hash === "#sample-report";
+      byId("parameters").hidden = isReport;
+      byId("sample-report").hidden = !isReport;
+      const active = byId(isReport ? "reportNav" : "inputNav");
+      const inactive = byId(isReport ? "inputNav" : "reportNav");
+      active.setAttribute("aria-current", "page");
+      inactive.removeAttribute("aria-current");
+      document.title = `项目评估系统 · ${active.textContent}`;
+      if (location.hash === "#guide") byId("guide").scrollIntoView();
+      else window.scrollTo(0, 0);
+    }
+
+    renderReport();
+    window.addEventListener("hashchange", syncView);
+    byId("printReport").addEventListener("click", () => window.print());
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved) {
+        applyState(restoreDraft(saved));
+        validate();
+        setStatus("已恢复上次编辑参数");
+      } else loadExample();
+    } catch {
+      loadExample();
+    }
+    syncView();
+  </script>
+</body>
+</html>
