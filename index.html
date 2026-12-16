@@ -252,7 +252,7 @@
           <div class="section-body">
             <div class="grid">
               <div class="field"><label for="capital">项目资本金 <span>万元</span></label><input id="capital" type="number" min="0" step="0.01" value="6000"></div>
-              <div class="field"><label for="loan">长期借款 <span>万元</span></label><input id="loan" type="number" min="0" step="0.01" value="9200"></div>
+              <div class="field"><label for="loan">长期借款本金 <span>万元</span></label><input id="loan" type="number" min="0" step="0.01" value="9200"></div>
               <div class="field"><label for="loanRate">长期借款利率 <span>%</span></label><input id="loanRate" type="number" min="0" max="100" step="0.01" value="3.45"></div>
               <div class="field"><label for="repayMethod">还款方式</label><select id="repayMethod"><option>等额本金</option><option>等额本息</option><option>运营期末一次偿还</option></select></div>
               <div class="field"><label for="repayYears">借款偿还年限 <span>年</span></label><input id="repayYears" type="number" min="1" value="10"></div>
@@ -379,6 +379,8 @@
     const loadGrid = byId("loadGrid");
     const investmentGrid = byId("investmentGrid");
     const taxGrid = byId("taxGrid");
+    const annualFieldLimits = {loads: 30, annualIncomeTax: 30, investmentShares: 10, loanDraws: 10};
+    let annualDraft;
     const moneyFormat = new Intl.NumberFormat("zh-CN", {minimumFractionDigits: 2, maximumFractionDigits: 2});
     const money = value => moneyFormat.format(value);
     const roundMoney = value => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -441,8 +443,19 @@
         total: roundMoney(base + reserve + priceReserve)};
     }
 
-    function operatingEstimates(sample, investment) {
-      const fixedAssets = investment.total - sum([sample.land, sample.patentFee, sample.startupFee]);
+    function constructionFinancing(sample) {
+      let loanBalance = 0;
+      const annualInterest = sample.loanDraws.map(draw => {
+        const exposure = loanBalance + Number(draw) * (sample.constructionInterestMode === "full" ? 1 : 0.5);
+        const interest = roundMoney(exposure * fraction(sample.loanRate));
+        loanBalance = roundMoney(loanBalance + Number(draw) + interest);
+        return interest;
+      });
+      return {loanBalance, constructionInterest: roundMoney(sum(annualInterest))};
+    }
+
+    function operatingEstimates(sample, investment, constructionInterest) {
+      const fixedAssets = investment.total + constructionInterest - sum([sample.land, sample.patentFee, sample.startupFee]);
       const residualValue = fixedAssets * fraction(sample.residual);
       const depreciation = (fixedAssets - residualValue) / sample.deprYears;
       const taxExclusivePrice = sample.price / (1 + fraction(sample.vatRate));
@@ -497,25 +510,23 @@
           landAmort, patentAmort, startupAmort, taxRate, incomeTax, operatingCash, working, workingCapital};
       });
       const fixedBook = fixedAssets - depreciation * Math.min(sample.opYears, sample.deprYears);
-      const landBook = sample.landDepYears > 0
-        ? sample.land * Math.max(0, 1 - sample.opYears / sample.landDepYears) : Number(sample.land);
-      return {operations, wages, annualDepreciation: depreciation, taxExclusivePrice,
-        assetRecovery: (fixedBook + landBook) * fraction(sample.assetRecovery)};
+      const remainingBookValue = (amount, years) => years > 0
+        ? Number(amount) * Math.max(0, 1 - sample.opYears / years) : Number(amount);
+      const assetBook = fixedBook + remainingBookValue(sample.land, sample.landDepYears)
+        + remainingBookValue(sample.patentFee, sample.patentAmortYears)
+        + remainingBookValue(sample.startupFee, sample.startupAmortYears);
+      return {operations, wages, fixedAssets, annualDepreciation: depreciation, taxExclusivePrice,
+        assetRecovery: assetBook * fraction(sample.assetRecovery)};
     }
 
-    function fundingEstimate(sample, investment, operations) {
-      let balance = 0;
-      const annualInterest = sample.loanDraws.map(draw => {
-        const exposure = balance + Number(draw) * (sample.constructionInterestMode === "full" ? 1 : 0.5);
-        const interest = roundMoney(exposure * fraction(sample.loanRate));
-        balance += Number(draw) + interest;
-        return interest;
-      });
-      const constructionInterest = sum(annualInterest);
-      const peakWorkingCapital = Math.max(0, ...operations.map(year => year.workingCapital));
+    function projectEstimates(sample) {
+      const investment = investmentTotals(sample);
+      const financing = constructionFinancing(sample);
+      const operationsModel = operatingEstimates(sample, investment, financing.constructionInterest);
+      const peakWorkingCapital = Math.max(0, ...operationsModel.operations.map(year => year.workingCapital));
       const workingLoan = roundMoney(peakWorkingCapital * fraction(sample.workingLoanRatio));
-      const total = roundMoney(investment.total + constructionInterest + peakWorkingCapital);
-      return {annualInterest, constructionInterest, peakWorkingCapital, workingLoan, total};
+      const total = roundMoney(investment.total + financing.constructionInterest + peakWorkingCapital);
+      return {...operationsModel, investment, funding: {...financing, peakWorkingCapital, workingLoan, total}};
     }
 
     function npv(flows, rate) {
@@ -548,10 +559,8 @@
     }
 
     function evaluate(sample) {
-      const investment = investmentTotals(sample);
-      const operationsModel = operatingEstimates(sample, investment);
-      const {operations, assetRecovery} = operationsModel;
-      const funding = fundingEstimate(sample, investment, operations);
+      const estimates = projectEstimates(sample);
+      const {investment, operations, assetRecovery} = estimates;
       const opening = sample.cashFlowTiming === "opening";
       const buildYears = Number(sample.buildYears);
       const timeline = Array.from({length: buildYears + Number(sample.opYears) + 1},
@@ -571,15 +580,14 @@
       const preTax = timeline.map(row => row.operating + row.recovery - row.construction - row.working);
       const afterTax = preTax.map((flow, index) => flow - timeline[index].tax);
       const discount = fraction(sample.discountRate);
-      return {...operationsModel, investment, funding, timeline, preTax, afterTax,
+      return {...estimates, timeline, preTax, afterTax,
         npv: npv(afterTax, discount), preTaxNpv: npv(preTax, fraction(sample.preTaxDiscountRate)),
         irr: irr(afterTax), preTaxIrr: irr(preTax), payback: payback(afterTax),
         discountedPayback: payback(afterTax.map((flow, year) => flow / (1 + discount) ** year))};
     }
 
     const report = evaluate(example);
-    example.capital = roundMoney(report.funding.total - example.loan - report.funding.workingLoan);
-    example.loanRatio = Math.round(example.loan / report.funding.total * 1000) / 10;
+    example.capital = roundMoney(report.funding.total - report.funding.loanBalance - report.funding.workingLoan);
 
     function benchmarkReport(result, data) {
       const checks = [
@@ -612,7 +620,7 @@
       const {investment, funding, operations} = result;
       const peakYear = operations.reduce((best, year, index) => Number(year.load) > Number(operations[best].load) ? index : best, 0);
       const steady = operations[peakYear];
-      const sources = roundMoney(sum([data.capital, data.loan, funding.workingLoan]));
+      const sources = roundMoney(sum([data.capital, funding.loanBalance, funding.workingLoan]));
       const fundingGap = roundMoney(funding.total - sources);
       const {checks, status} = benchmarkReport(result, data);
       const industry = [data.industry, data.industryNote].filter(Boolean).join(" / ");
@@ -654,11 +662,11 @@
               ["基本预备费", investment.reserve], ["涨价预备费", investment.priceReserve], ["建设投资合计", investment.total]])}
             ${table("资金需求与来源", [["建设投资", investment.total], ["建设期利息", funding.constructionInterest],
               ["峰值流动资金", funding.peakWorkingCapital], ["资金需求合计", funding.total], ["项目资本金", data.capital],
-              ["长期借款", data.loan], ["流动资金借款", funding.workingLoan], ["资金来源合计", sources]])}
+              ["长期借款余额（含建设期利息）", funding.loanBalance], ["流动资金借款", funding.workingLoan], ["资金来源合计", sources]])}
           </div>
           <p><strong>${fundingGap > 0 ? `预计资金缺口 ${money(fundingGap)} 万元。` :
             fundingGap < 0 ? `计划资金高于预计需求 ${money(-fundingGap)} 万元。` : "计划资金与预计需求相符。"}</strong></p>
-          <p>各建设年投资占比依次为 ${data.investmentShares.map(value => `${value}%`).join("、")}。长期借款年利率 ${data.loanRate}%，以前年度借款余额按全年计息，当年提款按${data.constructionInterestMode === "full" ? "全年" : "半年"}计息。</p>
+          <p>各建设年投资占比依次为 ${data.investmentShares.map(value => `${value}%`).join("、")}。长期借款本金为 ${money(data.loan)} 万元，年利率 ${data.loanRate}%。以前年度借款余额按全年计息，当年提款按${data.constructionInterestMode === "full" ? "全年" : "半年"}计息。</p>
         </section>
         <section class="report-section">
           <h2>经营成本、税费与流动资金</h2>
@@ -670,7 +678,7 @@
               ["现金", steady.working.cash], ["减：应付账款", steady.working.payable], ["所需流动资金", steady.workingCapital]])}
           </div>
           <p>${representativeYear}负荷为 ${steady.load}%，按产销 ${steady.quantity.toLocaleString("zh-CN")} ${unit}测算，不含税收入为 ${money(steady.revenue)} 万元，应缴增值税为 ${money(steady.vat)} 万元，附加税费为 ${money(steady.surcharges)} 万元，当年所得税率为 ${steady.taxRate}%。流动资金按 365 天周转口径逐年计算。</p>
-          <p>固定资产按 ${data.deprYears} 年直线折旧，残值率为 ${data.residual}%，折旧期内年折旧额为 ${money(result.annualDepreciation)} 万元。统一所得税率为 ${data.incomeTax}%，已填的分年税率优先。亏损按${data.taxLossMode === "five" ? "后续 5 年内弥补" : "不结转"}测算。</p>
+          <p>含建设期利息的固定资产原值为 ${money(result.fixedAssets)} 万元，按 ${data.deprYears} 年直线折旧，残值率为 ${data.residual}%，折旧期内年折旧额为 ${money(result.annualDepreciation)} 万元。统一所得税率为 ${data.incomeTax}%，已填的分年税率优先。亏损按${data.taxLossMode === "five" ? "后续 5 年内弥补" : "不结转"}测算。</p>
         </section>
         <section class="report-section">
           <h2>项目投资现金流量表</h2>
@@ -699,7 +707,7 @@
         <section class="report-section">
           <h2>测算口径</h2>
           <p>结论依据融资前项目投资现金流。资金筹措表列示投入、融资来源及建设期利息。偿债能力和股东回报需另按借款还款与资本金现金流测算。</p>
-          <p>按产销一致、固定单价、期末资产净回收额为账面净值的 ${data.assetRecovery}% 测算。${data.vatMethod === "simple" ? "简易计税情景下，采购成本沿用表中不含税金额。" : ""}建设期增值税进项、期末处置税费和设备更新投资未单独模拟。现金流未出现一次由负转正的符号变化时，内部收益率显示为无法确定。</p>
+          <p>按产销一致、固定单价测算。期末将固定资产、土地、专利及技术使用费和开办费的剩余账面净值合计，再按 ${data.assetRecovery}% 估算资产净回收额。${data.vatMethod === "simple" ? "简易计税情景下，采购成本沿用表中不含税金额。" : ""}建设期增值税进项、期末处置税费和设备更新投资未单独模拟。现金流未出现一次由负转正的符号变化时，内部收益率显示为无法确定。</p>
         </section>`;
     }
 
@@ -724,15 +732,14 @@
     const readValues = root => [...root.querySelectorAll("input")].map(input => input.value);
     const validPeriod = input => input.value !== "" && input.validity.valid;
 
-    function renderOperations(loads, taxes) {
+    function renderOperations(count) {
       loadGrid.replaceChildren();
       taxGrid.replaceChildren();
-      const period = byId("opYears");
-      const count = validPeriod(period) ? Number(period.value) : loads.length;
+      const {loads, annualIncomeTax} = annualDraft;
       for (let index = 0; index < count; index += 1) {
         const label = `运营第 ${index + 1} 年`;
         appendYearInput(loadGrid, `load-${index}`, label, "%", loads[index] ?? loads.at(-1) ?? 65, {max: 100, step: "0.1"});
-        appendYearInput(taxGrid, `tax-${index}`, label, "%", taxes[index] ?? "", {max: 100, step: "0.1", optional: true});
+        appendYearInput(taxGrid, `tax-${index}`, label, "%", annualIncomeTax[index] ?? "", {max: 100, step: "0.1", optional: true});
       }
     }
 
@@ -742,14 +749,13 @@
       return Array.from({length: count}, (_, index) => (wholeShare + (index < cents % count ? 1 : 0)) / 100);
     }
 
-    function renderConstructionYears(shares, draws) {
+    function renderConstructionYears(count) {
       investmentGrid.replaceChildren();
-      const period = byId("buildYears");
-      const count = validPeriod(period) ? Number(period.value) : shares.length;
+      const {investmentShares, loanDraws} = annualDraft;
       for (let index = 0; index < count; index += 1) {
         const label = `建设第 ${index + 1} 年`;
-        appendYearInput(investmentGrid, `share-${index}`, `${label}投资`, "%", shares[index] ?? 0, {max: 100});
-        appendYearInput(investmentGrid, `draw-${index}`, `${label}借款`, "万元", draws[index] ?? 0);
+        appendYearInput(investmentGrid, `share-${index}`, `${label}投资`, "%", investmentShares[index] ?? 0, {max: 100});
+        appendYearInput(investmentGrid, `draw-${index}`, `${label}借款`, "万元", loanDraws[index] ?? 0);
       }
     }
 
@@ -791,6 +797,12 @@
       return [...grid.querySelectorAll(`input[id^="${prefix}"]`)].map(field => field.value);
     }
 
+    function updateAnnualDraft(data) {
+      for (const key of Object.keys(annualFieldLimits)) {
+        data[key].forEach((value, index) => { annualDraft[key][index] = value; });
+      }
+    }
+
     function restoreDraft(saved) {
       if (!saved || typeof saved !== "object" || Array.isArray(saved)) return example;
       if (saved.schemaVersion === 2) return {...example, ...saved};
@@ -805,8 +817,15 @@
       for (const field of fields) field.value = data[field.id] ?? "";
       rows.replaceChildren();
       for (const item of data.engineering) addEngineeringRow(item);
-      renderOperations(data.loads.slice(0, 30), data.annualIncomeTax.slice(0, 30));
-      renderConstructionYears(data.investmentShares.slice(0, 10), data.loanDraws.slice(0, 10));
+      annualDraft = Object.fromEntries(Object.entries(annualFieldLimits).map(([key, limit]) => {
+        const saved = data.annualDraft?.[key];
+        return [key, (Array.isArray(saved) ? saved : data[key]).slice(0, limit)];
+      }));
+      const buildPeriod = byId("buildYears");
+      const opPeriod = byId("opYears");
+      renderConstructionYears(validPeriod(buildPeriod) ? Number(buildPeriod.value)
+        : Math.min(data.investmentShares.length, annualFieldLimits.investmentShares));
+      renderOperations(validPeriod(opPeriod) ? Number(opPeriod.value) : Math.min(data.loads.length, annualFieldLimits.loads));
       updateDerived();
     }
 
@@ -820,7 +839,7 @@
       byId("materialVatRate").disabled = !generalVat;
       byId("fuelVatRate").disabled = !generalVat;
       const state = getState();
-      const amounts = investmentTotals(state);
+      const {investment: amounts, funding} = projectEstimates(state);
       if (detail) {
         for (const id of ["construction", "equipment", "installation"]) byId(id).value = amounts[id];
       }
@@ -828,9 +847,7 @@
       const shareTotal = sum(state.investmentShares);
       const drawTotal = sum(state.loanDraws);
       byId("investmentShareTotal").textContent = `投资占比合计 ${percent(shareTotal)} · 借款合计 ${money(drawTotal)} 万元`;
-      const {operations} = operatingEstimates(state, amounts);
-      const total = fundingEstimate(state, amounts, operations).total;
-      byId("loanRatio").value = total > 0 ? Math.round(Number(state.loan) / total * 1000) / 10 : "";
+      byId("loanRatio").value = funding.total > 0 ? Math.round(funding.loanBalance / funding.total * 1000) / 10 : "";
       const required = checkedFields();
       const filled = required.filter(field => field.value.trim() !== "").length;
       byId("completion").textContent = `${Math.round(filled / required.length * 100)}%`;
@@ -861,7 +878,7 @@
       const state = getState();
       const issues = [];
       if (Math.abs(sum(state.investmentShares) - 100) > 0.001) issues.push("各建设年投资占比合计须为 100%。");
-      if (Math.abs(sum(state.loanDraws) - Number(state.loan)) > 0.001) issues.push("分年借款合计须与长期借款一致。");
+      if (Math.abs(sum(state.loanDraws) - Number(state.loan)) > 0.001) issues.push("分年借款合计须与长期借款本金一致。");
       const error = byId("investmentShareError");
       error.textContent = issues.join(" ");
       error.hidden = issues.length === 0;
@@ -869,8 +886,10 @@
     }
 
     function persist(message) {
+      const data = getState();
+      updateAnnualDraft(data);
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(getState()));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({...data, annualDraft}));
         setStatus(message);
       } catch {
         setStatus("浏览器无法保存草稿，可导出参数 JSON");
@@ -885,10 +904,10 @@
 
     form.addEventListener("input", event => {
       const field = event.target;
-      if (field.id === "opYears" && validPeriod(field)) renderOperations(readValues(loadGrid), readValues(taxGrid));
-      if (field.id === "buildYears" && validPeriod(field)) {
-        const {investmentShares, loanDraws} = getState();
-        renderConstructionYears(investmentShares, loanDraws);
+      if (["buildYears", "opYears"].includes(field.id) && validPeriod(field)) {
+        updateAnnualDraft(getState());
+        if (field.id === "buildYears") renderConstructionYears(Number(field.value));
+        else renderOperations(Number(field.value));
       }
       onChange();
     });
