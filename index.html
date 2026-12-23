@@ -424,7 +424,7 @@
               <div class="section-actions"><button type="button" class="btn" id="addEngineering">＋ 增加一项工程</button></div>
             </div>
             <div class="section-actions"><output id="constructionTotal" aria-live="polite"></output></div>
-            <div class="section-note">两项预备费均按预备费前建设投资计算。</div>
+            <div class="section-note">简化口径：两项预备费均按预备费前建设投资一次性计取，全部计入固定资产原值；涨价预备费不分年计算。</div>
           </div>
         </section>
 
@@ -467,7 +467,7 @@
               <div class="field"><label for="fuel">单位燃料动力成本 <span data-price-unit></span>（不含税）</label><input id="fuel" type="number" min="0" step="0.01"></div>
               <div class="field"><label for="staff">员工人数 <span>人</span></label><input id="staff" type="number" min="0" step="1" value="80"></div>
               <div class="field"><label for="wage">人均年工资福利 <span>万元</span></label><input id="wage" type="number" min="0" step="0.01" value="7.2"></div>
-              <div class="field"><label for="repairRate">修理费率 <span>占当年固定资产折旧 %</span></label><input id="repairRate" type="number" min="0" max="100" step="0.1"></div>
+              <div class="field"><label for="repairRate">修理费率 <span>占折旧期内年折旧额 %</span></label><input id="repairRate" type="number" min="0" max="100" step="0.1"></div>
               <div class="field"><label for="otherCostRate">其他费用率 <span>占不含税收入 %</span></label><input id="otherCostRate" type="number" min="0" max="100" step="0.1"></div>
             </div>
           </div>
@@ -695,6 +695,7 @@
       const fixedAssets = investment.total + constructionInterest - sum([sample.land, sample.patentFee, sample.startupFee]);
       const residualValue = fixedAssets * fraction(sample.residual);
       const depreciation = (fixedAssets - residualValue) / sample.deprYears;
+      const repair = depreciation * fraction(sample.repairRate);
       const taxExclusivePrice = sample.price / (1 + fraction(sample.vatRate));
       const wages = sample.staff * sample.wage;
       const surchargeRate = fraction(sum([cityTax(sample), sample.educationTaxRate, sample.localEducationTaxRate]));
@@ -707,7 +708,6 @@
         const material = quantity * sample.material / 10000;
         const fuel = quantity * sample.fuel / 10000;
         const depr = index < sample.deprYears ? depreciation : 0;
-        const repair = depr * fraction(sample.repairRate);
         const other = revenue * fraction(sample.otherCostRate);
         const cost = material + fuel + wages + repair + other;
         const outputVat = revenue * fraction(sample.vatRate);
@@ -768,6 +768,8 @@
       const bullet = sample.repayMethod === "运营期末一次偿还";
       const fixedPayment = rate === 0 ? originalBalance / term
         : originalBalance * rate / -Math.expm1(-term * Math.log1p(rate));
+      const workingLoanAtOpening = sample.cashFlowTiming === "opening";
+      const workingLoanRate = fraction(sample.workingLoanRate);
       const actualTax = incomeTaxSchedule(sample.taxLossMode);
       let longBalance = originalBalance;
       let workingBalance = 0;
@@ -789,7 +791,7 @@
         const workingReduction = Math.max(0, workingOpening - occupiedLoan);
         const workingFinal = terminal ? occupiedLoan : 0;
         const workingPrincipal = workingReduction + workingFinal;
-        const workingInterest = occupiedLoan * fraction(sample.workingLoanRate);
+        const workingInterest = (workingLoanAtOpening ? occupiedLoan : workingOpening) * workingLoanRate;
         workingBalance = occupiedLoan - workingFinal;
         const interest = longInterest + workingInterest;
         const debtService = longPrincipal + workingPrincipal + interest;
@@ -999,13 +1001,17 @@
       };
       const term = data.repayMethod === "运营期末一次偿还" ? "运营期内按年付息，期末一次还本"
         : `${escapeText(data.repayMethod)}，计划从运营首年起分 ${data.repayYears} 年偿还`;
+      const workingInterestBasis = data.cashFlowTiming === "opening"
+        ? "年初增减借款，按变动后的余额计息"
+        : "年末增减借款，按期初余额计息";
+      const constructionDraw = sum(funding.constructionDebt.map(year => year.draw));
       const fundingShortfall = Math.min(0, ...plan.map(year => year.cumulative));
       const firstShortfall = plan.findIndex(year => year.cumulative < -0.005);
       const planLabel = index => index < Number(data.buildYears) ? buildLabel(index) : opLabel(index - Number(data.buildYears));
       return `
         <section class="report-section" id="debt-report">
           <h2>借款还本付息表</h2>
-          <p class="report-caption">金额单位为万元。长期借款安排为${term}。运营期末结清剩余本金。流动资金借款按各年资金占用额和借款比例增减，按当年占用借款余额及 ${data.workingLoanRate}% 利率计息，期末结清。</p>
+          <p class="report-caption">金额单位为万元。长期借款安排为${term}。流动资金借款随资金占用额增减：${workingInterestBasis}，年利率 ${data.workingLoanRate}%。两类借款均在运营期末结清剩余本金。</p>
           <h3 class="detail-heading">建设期长期借款</h3>
           ${annualTable("建设期长期借款", ["年度", "期初余额", "新增借款本金", "资本化利息", "期末余额"],
             funding.constructionDebt.map((year, index) => [buildLabel(index), year.opening, year.draw, year.interest, year.closing]))}
@@ -1046,6 +1052,7 @@
             "资本金投入", "新增借款", "支付本息", "净现金流", "累计净现金流"],
             plan.map((year, index) => [planLabel(index), year.operating, year.tax, year.investmentUse, year.recovery,
               year.contribution, year.borrowing, year.service, year.net, year.cumulative]))}
+          ${constructionDraw > 0 ? `<p class="report-caption">注：建设期「新增借款」只列实际提款 ${money(constructionDraw)} 万元。资本化利息 ${money(funding.constructionInterest)} 万元不属于现金提款，但计入运营期初长期借款余额 ${money(funding.loanBalance)} 万元。</p>` : ""}
         </section>
         <section class="report-section" id="coverage-report">
           <h2>偿债能力</h2>
@@ -1221,6 +1228,7 @@
           <p><strong>${fundingGap > 0 ? `预计资金缺口 ${money(fundingGap)} 万元。` :
             fundingGap < 0 ? `计划资金高于预计需求 ${money(-fundingGap)} 万元。` : "计划资金与预计需求相符。"}</strong></p>
           <p>各建设年投资占比依次为 ${data.investmentShares.map(value => `${value}%`).join("、")}。长期借款本金为 ${money(data.loan)} 万元，年利率 ${data.loanRate}%。以前年度借款余额按全年计息，当年提款按${data.constructionInterestMode === "full" ? "全年" : "半年"}计息。</p>
+          <p class="report-caption">两项预备费均按预备费前建设投资一次性计取，全额计入固定资产原值，不分摊至土地、专利或开办费；涨价预备费未分年测算。</p>
         </section>
         <section class="report-section" id="operation-report">
           <h2>经营成本、税费与流动资金</h2>
@@ -1234,6 +1242,7 @@
           <p>${representativeYear}负荷为 ${steady.load}%，按产销 ${steady.quantity.toLocaleString("zh-CN")} ${unit}测算，不含税收入为 ${money(steady.revenue)} 万元，应缴增值税为 ${money(steady.vat)} 万元，附加税费为 ${money(steady.surcharges)} 万元，当年所得税率为 ${steady.taxRate}%。流动资金按 ${data.workingYearDays} 天周转，应收账款以${receivableName}为基数。</p>
           <p>纳税人所在地类别为${escapeText(data.taxLocation)}，城市维护建设税率为 ${cityTax(data)}%（${data.cityTaxMode === "location" ? "按所在地类别" : "手动录入"}），教育费附加率为 ${data.educationTaxRate}%，地方教育附加率为 ${data.localEducationTaxRate}%。</p>
           <p>含建设期利息的固定资产原值为 ${money(result.fixedAssets)} 万元，按 ${data.deprYears} 年直线折旧，残值率为 ${data.residual}%，折旧期内年折旧额为 ${money(result.annualDepreciation)} 万元。统一所得税率为 ${data.incomeTax}%，已填的分年税率优先。亏损按${data.taxLossMode === "five" ? "后续 5 年内弥补" : "不结转"}测算。</p>
+          <p class="report-caption">修理费按折旧期内的年折旧额乘以 ${data.repairRate}% 估算，每年 ${money(steady.repair)} 万元，适用于整个运营期。</p>
         </section>
         <section class="report-section" id="project-cash-report">
           <h2>项目投资现金流量表</h2>
